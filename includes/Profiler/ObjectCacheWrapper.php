@@ -472,35 +472,45 @@ class ObjectCacheWrapper {
 	 * @param bool|null $hit   Hit status.
 	 */
 	private function record( $key, $group, $op, $hit ) {
-		if ( null === $this->profiler ) {
+		static $in_record = false;
+		if ( $in_record ) {
 			return;
 		}
-		if ( ! method_exists( $this->profiler, 'add_cache_call' ) ) {
-			return;
-		}
+		$in_record = true;
 
-		// Resolve caller similar to Profiler::get_http_caller().
-		$caller = $this->resolve_caller();
-
-		$entry = array(
-			'key'         => (string) $key,
-			'group'       => (string) $group,
-			'op'          => (string) $op,
-			'hit'         => $hit,
-			'caller'      => isset( $caller['caller'] ) ? $caller['caller'] : '',
-			'attribution' => isset( $caller['attribution'] ) ? $caller['attribution'] : array(
-				'type' => 'unknown',
-				'slug' => '',
-				'name' => '',
-			),
-			't'           => hrtime( true ),
-		);
-
-		// Profiler expects array entry; tolerate future signature variants.
 		try {
-			$this->profiler->add_cache_call( $entry );
-		} catch ( \Throwable $e ) {
-			unset( $e );
+			if ( null === $this->profiler ) {
+				return;
+			}
+			if ( ! method_exists( $this->profiler, 'add_cache_call' ) ) {
+				return;
+			}
+
+			// Resolve caller similar to Profiler::get_http_caller().
+			$caller = $this->resolve_caller();
+
+			$entry = array(
+				'key'         => (string) $key,
+				'group'       => (string) $group,
+				'op'          => (string) $op,
+				'hit'         => $hit,
+				'caller'      => isset( $caller['caller'] ) ? $caller['caller'] : '',
+				'attribution' => isset( $caller['attribution'] ) ? $caller['attribution'] : array(
+					'type' => 'unknown',
+					'slug' => '',
+					'name' => '',
+				),
+				't'           => hrtime( true ),
+			);
+
+			// Profiler expects array entry; tolerate future signature variants.
+			try {
+				$this->profiler->add_cache_call( $entry );
+			} catch ( \Throwable $e ) {
+				unset( $e );
+			}
+		} finally {
+			$in_record = false;
 		}
 	}
 

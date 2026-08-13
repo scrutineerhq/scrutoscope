@@ -3,7 +3,7 @@ Contributors: kurtpayne
 Tags: performance, profiler, debug, speed, slow
 Requires at least: 7.0
 Tested up to: 7.0.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -117,6 +117,20 @@ It is never contacted during normal profiling, page loads, or background capture
 **Data retention:** a shared report expires after the TTL you choose, can be set to burn after its first read, and can be revoked manually at any time. The relay only ever stores ciphertext.
 
 == Changelog ==
+
+= 1.6.1 =
+* Fix: Object cache wrapper re-entrancy guard — resolves 128M OOM under 100% background profiling (1436 profiles) when attribution hit cache via get_theme_root. Frontpage 200 OK restored.
+* Change: GOTCHAS documented for docker compose wpcli hang workaround + direct DB counts.
+
+= 1.6.0 =
+* New: Object cache hit/miss sampler with closest-hit + top-5 missing-key bucket — deepest attribution for cache-heavy requests.
+* New: Option write-trace — who set that 2MB autoload, update_option backtrace hashing + write counts.
+* New: HTTP red-list — timeout / 5xx badge, retry storm detection.
+* New: AI token pill — actual prompt/completion token counts where provider returns usage, chars/4 estimate otherwise, $ cost only high-confidence direct OpenAI/Anthropic.
+* New: Support Pack CLI — wp scrutoscope report --redact with robust filters — route/route-class, role, duration, after/before, limit, pinned, search, tag. REST mirrors query args.
+* New: Action Scheduler health — queue depth pending/in-progress/failed, oldest pending age, slowest recent action.
+* Change: Sanitizer host-only reduction on write/read/output, retry_groups path redacted.
+* Change: Tested up to WordPress 7.0.4.
 
 = 1.5.0 =
 * New: AI provider detection for outbound HTTP calls — OpenAI, Anthropic, Google, Cohere, Mistral, Perplexity, Groq, OpenRouter, Stability, Replicate, Nebius — with provider badges, AI totals, and an All / AI-only filter

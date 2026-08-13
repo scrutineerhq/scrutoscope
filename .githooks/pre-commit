@@ -18,7 +18,7 @@ fi
 if command -v composer >/dev/None 2>&1 && [ -f "composer.json" ] && grep -q '"lint"' composer.json 2>/dev/None; then
   echo "→ PHPCS (composer lint)..."
   if [ -d "vendor" ]; then
-    composer lint -q || {
+    COMPOSER_ALLOW_SUPERUSER=1 composer lint -q || {
       echo ""
       echo "❌ PHPCS failed."
       echo "   Try: composer lint:fix"

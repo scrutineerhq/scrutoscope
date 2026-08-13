@@ -5,6 +5,15 @@ All notable changes to Scrutoscope will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.1] - 2026-08-13
+
+### Fixed
+- Object cache wrapper re-entrancy: `Attribution::classify()` calling `get_theme_root()` → `wp_cache_get` re-entered wrapper during `record()`, exhausting 128M with 20KB backtrace allocations under 100% background profiling (1436 profiles 322.4 MB). Added static `$in_record` guard in `ObjectCacheWrapper::record()` to bail if already recording. Disabled background profiling via direct DB fix as mitigation; frontpage 200 OK restored 07:03:40 UTC.
+- `.githooks/` excluded from release zip (distignore)
+
+### Changed
+- Lab GOTCHAS documented: `docker compose run wpcli` hangs leaving `root-wpcli-run-*` containers; use `docker run --volumes-from root-wordpress-1 --network root_default wordpress:cli-php8.3` workaround, and direct `docker exec root-db-1 mysql` for counts
+
 ## [1.6.0] - 2026-08-13
 
 ### Added

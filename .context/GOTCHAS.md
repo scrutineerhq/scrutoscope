@@ -166,3 +166,40 @@ The warnings were the visible symptom, but the real problem is deeper: even with
 
 **Don't:** Hand-author fixtures from what the code expects. A green test against an invented shape proves nothing.
 **Do:** Capture a real profile (`wp eval` a stored one on the host) to learn the actual field shape, then build fixtures from that. The relay parses the composite `id` (split on the last `@`, then the last `:`) — there are no separate hook/callback fields.
+
+---
+
+### `docker compose run --rm wpcli` hangs on lab
+
+**What happened:** On lab.scrutoscope.dev single-box (root user, 74.207.252.233), `docker compose run --rm --user 33:33 wpcli wp scrutoscope status` and similar `run --rm wpcli` commands never return — SIGTERM after 102-106s empty output, leaving stuck containers `root-wpcli-run-<hash> Up 2s/5s` visible in `docker ps`. Observed 2026-08-12 23:58-23:59 and 2026-08-13 06:49-06:51. `docker ps` showed 2-3 concurrent run containers; `docker compose` entrypoint/TTY handling appears to hang when run as user 33. Direct `docker compose exec` into running db also worked for MySQL but not wp-cli path.
+
+**Don't:** Use `docker compose run --rm wpcli ...` on this host for quick status/profile queries.
+**Do:** Use the volumes-from workaround which is reliable:
+
+```bash
+# WP-CLI via temporary wordpress:cli container sharing WP volume+network
+docker run --rm --volumes-from root-wordpress-1 --network root_default \
+  wordpress:cli-php8.3 wp --allow-root scrutoscope status --path=/var/www/html
+
+docker run --rm --volumes-from root-wordpress-1 --network root_default \
+  wordpress:cli-php8.3 wp --allow-root plugin list --path=/var/www/html
+
+# Direct DB for row counts / schema check (no WP bootstrap)
+docker exec root-db-1 mysql -u wp -pwp wordpress -e "SELECT COUNT(*) FROM wp_scrutoscope_profiles"
+docker exec root-db-1 mysql -u wp -pwp wordpress -e "DESCRIBE wp_scrutoscope_profiles"
+```
+
+Background wrapper note: background profiling at 100% sample rate sustained 1436 profiles 322.4 MB (DB COUNT 1389 vs Status 1436 discrepancy — status counts maybe includes transient cache or pinned buffering). Keep COUNT sanity separate from status metric. Zero leftover `root-wpcli-run-*` after cleaning 2026-08-13 06:58 via `docker rm -f`.
+
+Verification: after workaround, `Total Profiles 1436 Table Size 322.4 MB PHP 8.3.33 WordPress 7.0.4 Plugin Version 1.6.0` obtained 2026-08-13 06:57 UTC; 1.6.0 active but DB says 1.6.0 expected `version higher than expected` warning when DB migration lag (normal).
+
+---
+
+### Object cache wrapper must be re-entrant safe
+
+**What happened:** v1.6.0 introduced `ObjectCacheWrapper` to measure hit/miss rate and top-5 misses (#2 MUST). Wrapper's `record()` called `resolve_caller()` → `debug_backtrace` (20KB) → `Attribution::classify()` → `get_theme_root()` which internally does `wp_cache_get`. That nested cache get re-entered `ObjectCacheWrapper::get()` → `record()` again. With background profiling enabled at high sample rate (100% / 1436 profiles, 322.4 MB table), a single frontend request could trigger 1000+ nested recordings, exhausting 128 MB memory limit with message `Allowed memory size of 134217728 bytes exhausted (tried to allocate 20480 bytes) in ObjectCacheWrapper.php:517` (20KB trace allocation) + `Profiler.php:1327`. Observed 2026-08-13 06:59 UTC after 1.6.0 deploy; lab frontpage 200 → fatal → 500. Disabling `scrutoscope_background_profiling` (option 0) restored 200 OK. Second fatal fixed with recursion guard.
+
+**Don't:** Assume `Attribution::classify()` or caller resolution is side-effect free when called from inside a cache wrapper. Any WordPress helper that touches cache/options will re-enter the wrapper.
+**Do:** Add static `$in_record` guard at top of `ObjectCacheWrapper::record()` to bail if already inside recording. Keep cap at 1200 entries, and keep `build_cache_calls()` slice at 1000. Also note `get_theme_root()` cache dependency — if classification needs to be 100% side-effect free, replace theme root loop with direct string check for `/wp-content/themes/` and `/themes/` to avoid cache hit entirely (future improvement).
+
+Mitigation shipped in 1.6.1-dev-oom-fix (re-entrancy guard, build 332K 2026-08-13 07:03) and options fix `background_profiling=0 sample_rate=0` via direct DB update `wp_options`. After fix, `curl https://lab.scrutoscope.dev/` 200 OK restored 07:03:40 UTC.

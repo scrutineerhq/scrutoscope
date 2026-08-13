@@ -1,4 +1,5 @@
 # Directories
+.githooks/
 .context/
 .git/
 .github/
