@@ -95,44 +95,44 @@ class RestApi {
 				'callback'            => array( __CLASS__, 'handle_profiles' ),
 				'permission_callback' => array( __CLASS__, 'check_permission' ),
 				'args'                => array(
-					'page'      => array(
+					'page'            => array(
 						'default'           => 1,
 						'validate_callback' => function ( $param ) {
 							return is_numeric( $param ) && (int) $param >= 1;
 						},
 						'sanitize_callback' => 'absint',
 					),
-					'per_page'  => array(
+					'per_page'        => array(
 						'default'           => 25,
 						'validate_callback' => function ( $param ) {
 							return is_numeric( $param ) && (int) $param >= 1 && (int) $param <= 100;
 						},
 						'sanitize_callback' => 'absint',
 					),
-					'kind'      => array(
+					'kind'            => array(
 						'default'           => '',
 						'validate_callback' => function ( $param ) {
 							return in_array( $param, array( '', 'pinned', 'session', 'background', 'on_demand' ), true );
 						},
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'search'    => array(
+					'search'          => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'route_key' => array(
+					'route_key'       => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'route_class' => array(
+					'route_class'     => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'user_role' => array(
+					'user_role'       => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'role'      => array(
+					'role'            => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
@@ -150,15 +150,15 @@ class RestApi {
 						},
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'after'     => array(
+					'after'           => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'before'    => array(
+					'before'          => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'pinned'    => array(
+					'pinned'          => array(
 						'default'           => '',
 						'validate_callback' => function ( $param ) {
 							if ( '' === $param || null === $param ) {
@@ -177,18 +177,18 @@ class RestApi {
 							return sanitize_text_field( (string) $param );
 						},
 					),
-					'tag'       => array(
+					'tag'             => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'date_from' => array(
+					'date_from'       => array(
 						'default'           => '',
 						'validate_callback' => function ( $param ) {
 							return '' === $param || (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $param ) || (bool) preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $param );
 						},
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'date_to'   => array(
+					'date_to'         => array(
 						'default'           => '',
 						'validate_callback' => function ( $param ) {
 							return '' === $param || (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $param ) || (bool) preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $param );

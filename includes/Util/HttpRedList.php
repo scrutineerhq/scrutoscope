@@ -102,7 +102,7 @@ class HttpRedList {
 					'calls' => array(),
 				);
 			}
-			$by_host_path[ $key ]['count']++;
+			++$by_host_path[ $key ]['count'];
 			$by_host_path[ $key ]['calls'][] = $c;
 
 			// Failure detection: status 0, >=400, or is_error true.
@@ -119,9 +119,9 @@ class HttpRedList {
 						'calls'         => array(),
 					);
 				}
-				$by_host_fail[ $host ]['failure_count']++;
+				++$by_host_fail[ $host ]['failure_count'];
 				$by_host_fail[ $host ]['status_codes'][] = $status;
-				$by_host_fail[ $host ]['calls'][]         = $c;
+				$by_host_fail[ $host ]['calls'][]        = $c;
 			}
 		}
 

@@ -634,10 +634,14 @@ class Profiler {
 			if ( isset( $wp_object_cache ) && is_object( $wp_object_cache ) && ! ( $wp_object_cache instanceof ObjectCacheWrapper ) ) {
 				// Preserve original for restore if needed.
 				$this->cache_wrapper_original = $wp_object_cache;
+				// ObjectCacheWrapper replaces wp_object_cache to measure hit/miss — intentional global override.
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				$GLOBALS['wp_object_cache'] = new ObjectCacheWrapper( $wp_object_cache, $this );
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				$wp_object_cache = $GLOBALS['wp_object_cache'];
 			}
-		} catch ( \Throwable $e ) { unset($e); }
+		} catch ( \Throwable $e ) {
+			unset( $e ); }
 
 		// MUST #2 v1.6: Options write-trace — attribute update/add/delete to source.
 		add_action( 'added_option', array( $this, 'track_option_add' ), PHP_INT_MAX, 2 );
@@ -721,16 +725,19 @@ class Profiler {
 		// MUST #2 v1.6: restore original object cache wrapper if we installed one.
 		try {
 			if ( null !== $this->cache_wrapper_original ) {
+				// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 				$GLOBALS['wp_object_cache'] = $this->cache_wrapper_original;
 				if ( isset( $GLOBALS['wp_object_cache'] ) ) {
 					global $wp_object_cache;
+					// phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 					$wp_object_cache = $GLOBALS['wp_object_cache'];
 				}
 				$this->cache_wrapper_original = null;
 			}
-		} catch ( \Throwable $e ) { unset($e); }
-		$end_ns       = hrtime( true );
-		$duration_ns  = $end_ns - $this->request_start_ns;
+		} catch ( \Throwable $e ) {
+			unset( $e ); }
+		$end_ns      = hrtime( true );
+		$duration_ns = $end_ns - $this->request_start_ns;
 
 		// Capture HTTP response status before anything else might change it.
 		$response_status = http_response_code();
@@ -1315,7 +1322,7 @@ class Profiler {
 			if ( ! is_array( $c ) ) {
 				continue;
 			}
-			$offset = isset( $c['t'] ) ? max( 0, (int) $c['t'] - (int) $this->request_start_ns ) : 0;
+			$offset  = isset( $c['t'] ) ? max( 0, (int) $c['t'] - (int) $this->request_start_ns ) : 0;
 			$calls[] = array(
 				'key'         => isset( $c['key'] ) ? (string) $c['key'] : '',
 				'group'       => isset( $c['group'] ) ? (string) $c['group'] : 'default',
@@ -1351,7 +1358,7 @@ class Profiler {
 			if ( ! is_array( $c ) ) {
 				continue;
 			}
-			$offset = isset( $c['t'] ) ? max( 0, (int) $c['t'] - (int) $this->request_start_ns ) : 0;
+			$offset  = isset( $c['t'] ) ? max( 0, (int) $c['t'] - (int) $this->request_start_ns ) : 0;
 			$calls[] = array(
 				'option'      => isset( $c['option'] ) ? (string) $c['option'] : '',
 				'action'      => isset( $c['action'] ) ? (string) $c['action'] : '',
@@ -1381,14 +1388,15 @@ class Profiler {
 	 * The wrapper passes an associative array entry; older call-sites may use
 	 * the discrete-argument form. Both funnel to the same capped buffer.
 	 *
-	 * @param mixed $entry_or_op Operation name or full entry array.
+	 * @param mixed       $entry_or_op Operation name or full entry array.
 	 * @param string|null $key    Cache key when using discrete args.
 	 * @param string|null $group  Cache group.
 	 * @param bool|null   $hit    Hit flag for get operations.
 	 * @param array|null  $caller Optional caller attribution override.
 	 */
 	public function add_cache_call( $entry_or_op, $key = null, $group = null, $hit = null, $caller = null ) {
-		// Discrete args path: add_cache_call( $op, $key, $group, $hit ).
+		// Discrete args path.
+		// phpcs:ignore Squiz.PHP.CommentedOutCode.Found -- function signature in comment for doc purposes, not code
 		if ( is_string( $entry_or_op ) && null !== $key ) {
 			$op    = $entry_or_op;
 			$cinfo = is_array( $caller ) ? $caller : $this->get_cache_caller();

@@ -619,7 +619,7 @@ class Commands {
 			} elseif ( null === $val ) {
 				$redact = true;
 			} else {
-				$lower = strtolower( (string) $val );
+				$lower  = strtolower( (string) $val );
 				$redact = ! in_array( $lower, array( '0', 'false', 'no', 'off' ), true );
 			}
 		}
@@ -643,13 +643,13 @@ class Commands {
 			}
 		}
 
-		$format = Utils\get_flag_value( $assoc_args, 'format', 'table' );
+		$format          = Utils\get_flag_value( $assoc_args, 'format', 'table' );
 		$output_markdown = Utils\get_flag_value( $assoc_args, 'output-markdown', false );
 
 		$is_markdown = ( 'markdown' === $format ) || $output_markdown;
 
 		if ( $is_markdown ) {
-			$lines = array();
+			$lines   = array();
 			$lines[] = '# Scrutoscope Report';
 			$lines[] = '';
 			if ( $redact ) {
@@ -677,10 +677,10 @@ class Commands {
 
 			foreach ( $profiles as $p ) {
 				$duration_ms = round( ( isset( $p['duration_ns'] ) ? $p['duration_ns'] : 0 ) / 1e6, 1 );
-				$route_disp = isset( $p['route_key'] ) && '' !== $p['route_key'] ? $p['route_key'] : ( isset( $p['route_class'] ) ? $p['route_class'] : '' );
+				$route_disp  = isset( $p['route_key'] ) && '' !== $p['route_key'] ? $p['route_key'] : ( isset( $p['route_class'] ) ? $p['route_class'] : '' );
 				// Escape pipes in route to keep markdown table valid.
 				$route_disp = str_replace( '|', '\\|', $route_disp );
-				$lines[] = sprintf(
+				$lines[]    = sprintf(
 					'| %s | %s | %s ms | %s | %s | %s |',
 					isset( $p['id'] ) ? $p['id'] : '',
 					$route_disp,
@@ -697,8 +697,8 @@ class Commands {
 
 			foreach ( $profiles as $p ) {
 				$profile_id = isset( $p['id'] ) ? $p['id'] : '?';
-				$lines[] = '### Profile #' . $profile_id;
-				$lines[] = '';
+				$lines[]    = '### Profile #' . $profile_id;
+				$lines[]    = '';
 
 				$data = isset( $p['profile_data'] ) && is_array( $p['profile_data'] ) ? $p['profile_data'] : null;
 
@@ -718,41 +718,39 @@ class Commands {
 
 					$top = array_slice( $sources, 0, 3 );
 					foreach ( $top as $src ) {
-						$name = isset( $src['name'] ) ? $src['name'] : ( isset( $src['slug'] ) ? $src['slug'] : 'unknown' );
-						$type = isset( $src['type'] ) ? $src['type'] : '';
+						$name    = isset( $src['name'] ) ? $src['name'] : ( isset( $src['slug'] ) ? $src['slug'] : 'unknown' );
+						$type    = isset( $src['type'] ) ? $src['type'] : '';
 						$excl_ms = round( ( isset( $src['exclusive_ns'] ) ? $src['exclusive_ns'] : 0 ) / 1e6, 2 );
 						$lines[] = '- `' . esc_html( $name ) . '` (' . esc_html( $type ) . ') — ' . $excl_ms . ' ms exclusive';
 					}
-				} else {
+				} elseif ( isset( $p['id'] ) ) {
 					// Flat list without profile_data — pull full detail if we can, lightweight.
-					if ( isset( $p['id'] ) ) {
-						$full = Storage::get_profile( (int) $p['id'] );
-						if ( $full && isset( $full['profile_data']['sources'] ) && is_array( $full['profile_data']['sources'] ) ) {
-							$srcs = $full['profile_data']['sources'];
-							usort(
-								$srcs,
-								function ( $a, $b ) {
-									$ea = isset( $a['exclusive_ns'] ) ? $a['exclusive_ns'] : 0;
-									$eb = isset( $b['exclusive_ns'] ) ? $b['exclusive_ns'] : 0;
-									if ( $ea === $eb ) {
-										return 0;
-									}
-									return ( $eb > $ea ) ? 1 : -1;
+					$full = Storage::get_profile( (int) $p['id'] );
+					if ( $full && isset( $full['profile_data']['sources'] ) && is_array( $full['profile_data']['sources'] ) ) {
+						$srcs = $full['profile_data']['sources'];
+						usort(
+							$srcs,
+							function ( $a, $b ) {
+								$ea = isset( $a['exclusive_ns'] ) ? $a['exclusive_ns'] : 0;
+								$eb = isset( $b['exclusive_ns'] ) ? $b['exclusive_ns'] : 0;
+								if ( $ea === $eb ) {
+									return 0;
 								}
-							);
-							$top = array_slice( $srcs, 0, 3 );
-							foreach ( $top as $src ) {
-								$name = isset( $src['name'] ) ? $src['name'] : ( isset( $src['slug'] ) ? $src['slug'] : 'unknown' );
-								$type = isset( $src['type'] ) ? $src['type'] : '';
-								$excl_ms = round( ( isset( $src['exclusive_ns'] ) ? $src['exclusive_ns'] : 0 ) / 1e6, 2 );
-								$lines[] = '- `' . esc_html( $name ) . '` (' . esc_html( $type ) . ') — ' . $excl_ms . ' ms exclusive';
+								return ( $eb > $ea ) ? 1 : -1;
 							}
-						} else {
-							$lines[] = '- (no source breakdown — lightweight row)';
+						);
+						$top = array_slice( $srcs, 0, 3 );
+						foreach ( $top as $src ) {
+							$name    = isset( $src['name'] ) ? $src['name'] : ( isset( $src['slug'] ) ? $src['slug'] : 'unknown' );
+							$type    = isset( $src['type'] ) ? $src['type'] : '';
+							$excl_ms = round( ( isset( $src['exclusive_ns'] ) ? $src['exclusive_ns'] : 0 ) / 1e6, 2 );
+							$lines[] = '- `' . esc_html( $name ) . '` (' . esc_html( $type ) . ') — ' . $excl_ms . ' ms exclusive';
 						}
 					} else {
-						$lines[] = '- (no source breakdown)';
+						$lines[] = '- (no source breakdown — lightweight row)';
 					}
+				} else {
+					$lines[] = '- (no source breakdown)';
 				}
 				$lines[] = '';
 			}

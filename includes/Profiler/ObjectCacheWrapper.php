@@ -40,7 +40,7 @@ class ObjectCacheWrapper {
 	/**
 	 * Constructor.
 	 *
-	 * @param object       $wrapped  Original WP_Object_Cache instance.
+	 * @param object        $wrapped  Original WP_Object_Cache instance.
 	 * @param Profiler|null $profiler Profiler orchestrator for logging.
 	 */
 	public function __construct( $wrapped, $profiler = null ) {
@@ -127,9 +127,9 @@ class ObjectCacheWrapper {
 	/**
 	 * Get a cache entry.
 	 *
-	 * @param string $key   Cache key.
-	 * @param string $group Cache group.
-	 * @param bool   $force Force refresh.
+	 * @param string    $key   Cache key.
+	 * @param string    $group Cache group.
+	 * @param bool      $force Force refresh.
 	 * @param bool|null $found Set to true on hit, false on miss when passed by reference.
 	 * @return mixed
 	 */
@@ -466,9 +466,9 @@ class ObjectCacheWrapper {
 	/**
 	 * Record a cache operation to the profiler.
 	 *
-	 * @param string     $key   Cache key.
-	 * @param string     $group Cache group.
-	 * @param string     $op    Operation name.
+	 * @param string    $key   Cache key.
+	 * @param string    $group Cache group.
+	 * @param string    $op    Operation name.
 	 * @param bool|null $hit   Hit status.
 	 */
 	private function record( $key, $group, $op, $hit ) {
@@ -514,8 +514,8 @@ class ObjectCacheWrapper {
 	 */
 	private function resolve_caller() {
 		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
-		$trace     = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 20 );
-		$skip_subs = array(
+		$trace        = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 20 );
+		$skip_subs    = array(
 			'Profiler.php',
 			'Instrumentor.php',
 			'ObjectCacheWrapper.php',

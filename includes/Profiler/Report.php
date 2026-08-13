@@ -146,15 +146,15 @@ class Report {
 		$unattributed_ns = max( 0, $duration_ns - $total_excl_ns );
 
 		// HTTP call summary + AI token pill (MUST #3) + red-list (MUST #3).
-		$http_calls    = isset( $request_metadata['http_calls'] ) ? $request_metadata['http_calls'] : array();
-		$http_total_ms = 0;
-		$ai_total_ms   = 0;
-		$ai_call_count = 0;
-		$ai_total_tokens = 0;
+		$http_calls          = isset( $request_metadata['http_calls'] ) ? $request_metadata['http_calls'] : array();
+		$http_total_ms       = 0;
+		$ai_total_ms         = 0;
+		$ai_call_count       = 0;
+		$ai_total_tokens     = 0;
 		$ai_estimated_tokens = 0;
-		$ai_total_cost = 0;
-		$ai_has_cost = false;
-		$ai_providers = array();
+		$ai_total_cost       = 0;
+		$ai_has_cost         = false;
+		$ai_providers        = array();
 		foreach ( $http_calls as $hc ) {
 			$dur            = isset( $hc['duration_ms'] ) ? (float) $hc['duration_ms'] : 0;
 			$http_total_ms += $dur;
@@ -162,33 +162,42 @@ class Report {
 				$ai_total_ms += $dur;
 				++$ai_call_count;
 				$prov = $hc['provider'];
-				if(is_array($prov)) $prov = isset($prov['provider'])?$prov['provider']:'ai';
-				if(!in_array($prov,$ai_providers,true)) $ai_providers[]=$prov;
-				if(isset($hc['total_tokens'])){
-					$ai_total_tokens += (int)$hc['total_tokens'];
-				} elseif(isset($hc['prompt_tokens']) && isset($hc['completion_tokens'])){
-					$ai_total_tokens += (int)$hc['prompt_tokens'] + (int)$hc['completion_tokens'];
+				if ( is_array( $prov ) ) {
+					$prov = isset( $prov['provider'] ) ? $prov['provider'] : 'ai';
 				}
-				if(!empty($hc['estimated']) && isset($hc['total_tokens'])){
-					$ai_estimated_tokens += (int)$hc['total_tokens'];
+				if ( ! in_array( $prov, $ai_providers, true ) ) {
+					$ai_providers[] = $prov;
 				}
-				if(isset($hc['cost']) && null!==$hc['cost']){
-					$ai_total_cost += (float)$hc['cost'];
-					$ai_has_cost = true;
+				if ( isset( $hc['total_tokens'] ) ) {
+					$ai_total_tokens += (int) $hc['total_tokens'];
+				} elseif ( isset( $hc['prompt_tokens'] ) && isset( $hc['completion_tokens'] ) ) {
+					$ai_total_tokens += (int) $hc['prompt_tokens'] + (int) $hc['completion_tokens'];
+				}
+				if ( ! empty( $hc['estimated'] ) && isset( $hc['total_tokens'] ) ) {
+					$ai_estimated_tokens += (int) $hc['total_tokens'];
+				}
+				if ( isset( $hc['cost'] ) && null !== $hc['cost'] ) {
+					$ai_total_cost += (float) $hc['cost'];
+					$ai_has_cost    = true;
 				}
 			}
 		}
 		// HTTP red-list detection (retry storm / failures).
-		$http_red_list = array('is_red_list'=>false,'retry_groups'=>array(),'failure_groups'=>array());
+		$http_red_list = array(
+			'is_red_list'    => false,
+			'retry_groups'   => array(),
+			'failure_groups' => array(),
+		);
 		try {
 			if ( class_exists( '\\Scrutoscope\\Util\\HttpRedList' ) ) {
 				$http_red_list = \Scrutoscope\Util\HttpRedList::detect( $http_calls );
 			}
-		} catch ( \Throwable $e ) { unset($e); }
+		} catch ( \Throwable $e ) {
+			unset( $e ); }
 
 		// Cache deepening + option write-trace summaries (MUST #2).
-		$cache_calls   = isset( $request_metadata['cache_calls'] ) ? $request_metadata['cache_calls'] : array();
-		$option_writes = isset( $request_metadata['option_writes'] ) ? $request_metadata['option_writes'] : array();
+		$cache_calls      = isset( $request_metadata['cache_calls'] ) ? $request_metadata['cache_calls'] : array();
+		$option_writes    = isset( $request_metadata['option_writes'] ) ? $request_metadata['option_writes'] : array();
 		$cache_get_count  = 0;
 		$cache_hit_count  = 0;
 		$cache_miss_count = 0;
@@ -239,44 +248,44 @@ class Report {
 
 		return array(
 			'summary'            => array(
-				'duration_ns'        => $duration_ns,
-				'duration_ms'        => round( $duration_ns / 1e6, 2 ),
-				'bootstrap_ns'       => $bootstrap_ns,
-				'bootstrap_ms'       => round( $bootstrap_ns / 1e6, 2 ),
-				'total_exclusive_ns' => $total_excl_ns,
-				'unattributed_ns'    => $unattributed_ns,
-				'breakdown'          => $breakdown,
-				'callback_count'     => count( $raw_timings ),
-				'truncated'          => ! empty( $request_metadata['truncated'] ),
-				'lightweight'        => $lightweight,
-				'source_count'       => count( $by_source ),
-				'query_count'        => isset( $request_metadata['query_count'] ) ? (int) $request_metadata['query_count'] : 0,
-				'http_call_count'    => count( $http_calls ),
-				'http_total_ms'      => round( $http_total_ms, 2 ),
-				'ai_call_count'      => $ai_call_count,
-				'ai_total_ms'        => round( $ai_total_ms, 2 ),
-				'ai_total_tokens'    => $ai_total_tokens,
-				'ai_estimated_tokens'=> $ai_estimated_tokens,
-				'ai_total_cost'      => $ai_has_cost ? round($ai_total_cost,6) : null,
-				'ai_providers'       => $ai_providers,
-				'http_red_list'      => $http_red_list,
-				'cache_get_count'    => $cache_get_count,
-				'cache_hit_count'    => $cache_hit_count,
-				'cache_miss_count'   => $cache_miss_count,
-				'cache_hit_rate'     => $cache_get_count > 0 ? round( $cache_hit_count / $cache_get_count * 100, 1 ) : null,
-				'cache_top_misses'   => isset( $cache_top_misses ) ? $cache_top_misses : array(),
-				'option_write_count' => is_array( $option_writes ) ? count( $option_writes ) : 0,
-				'ability_call_count' => count( $ability_calls ),
-				'ability_total_ms'   => round( $ability_total_ms, 2 ),
-				'memory_peak'        => memory_get_peak_usage(),
-				'memory_allocated'   => $total_mem_allocated,
-				'asset_count'        => isset( $request_metadata['enqueued_assets']['counts'] )
+				'duration_ns'         => $duration_ns,
+				'duration_ms'         => round( $duration_ns / 1e6, 2 ),
+				'bootstrap_ns'        => $bootstrap_ns,
+				'bootstrap_ms'        => round( $bootstrap_ns / 1e6, 2 ),
+				'total_exclusive_ns'  => $total_excl_ns,
+				'unattributed_ns'     => $unattributed_ns,
+				'breakdown'           => $breakdown,
+				'callback_count'      => count( $raw_timings ),
+				'truncated'           => ! empty( $request_metadata['truncated'] ),
+				'lightweight'         => $lightweight,
+				'source_count'        => count( $by_source ),
+				'query_count'         => isset( $request_metadata['query_count'] ) ? (int) $request_metadata['query_count'] : 0,
+				'http_call_count'     => count( $http_calls ),
+				'http_total_ms'       => round( $http_total_ms, 2 ),
+				'ai_call_count'       => $ai_call_count,
+				'ai_total_ms'         => round( $ai_total_ms, 2 ),
+				'ai_total_tokens'     => $ai_total_tokens,
+				'ai_estimated_tokens' => $ai_estimated_tokens,
+				'ai_total_cost'       => $ai_has_cost ? round( $ai_total_cost, 6 ) : null,
+				'ai_providers'        => $ai_providers,
+				'http_red_list'       => $http_red_list,
+				'cache_get_count'     => $cache_get_count,
+				'cache_hit_count'     => $cache_hit_count,
+				'cache_miss_count'    => $cache_miss_count,
+				'cache_hit_rate'      => $cache_get_count > 0 ? round( $cache_hit_count / $cache_get_count * 100, 1 ) : null,
+				'cache_top_misses'    => isset( $cache_top_misses ) ? $cache_top_misses : array(),
+				'option_write_count'  => is_array( $option_writes ) ? count( $option_writes ) : 0,
+				'ability_call_count'  => count( $ability_calls ),
+				'ability_total_ms'    => round( $ability_total_ms, 2 ),
+				'memory_peak'         => memory_get_peak_usage(),
+				'memory_allocated'    => $total_mem_allocated,
+				'asset_count'         => isset( $request_metadata['enqueued_assets']['counts'] )
 				? ( 0 !== ( ( $request_metadata['enqueued_assets']['counts']['scripts'] ?? 0 ) + ( $request_metadata['enqueued_assets']['counts']['styles'] ?? 0 ) + ( $request_metadata['enqueued_assets']['counts']['modules'] ?? 0 ) ) ? ( ( $request_metadata['enqueued_assets']['counts']['scripts'] ?? 0 ) + ( $request_metadata['enqueued_assets']['counts']['styles'] ?? 0 ) + ( $request_metadata['enqueued_assets']['counts']['modules'] ?? 0 ) ) : ( isset( $request_metadata['script_modules']['count'] ) ? (int) $request_metadata['script_modules']['count'] : 0 ) )
 				: ( isset( $request_metadata['script_modules']['count'] ) ? (int) $request_metadata['script_modules']['count'] : 0 ),
-				'asset_total_size'   => isset( $request_metadata['enqueued_assets']['total_size'] )
+				'asset_total_size'    => isset( $request_metadata['enqueued_assets']['total_size'] )
 					? (int) $request_metadata['enqueued_assets']['total_size']
 					: 0,
-				'module_count'       => isset( $request_metadata['script_modules']['count'] ) ? (int) $request_metadata['script_modules']['count'] : ( isset( $request_metadata['enqueued_assets']['counts']['modules'] ) ? (int) $request_metadata['enqueued_assets']['counts']['modules'] : 0 ),
+				'module_count'        => isset( $request_metadata['script_modules']['count'] ) ? (int) $request_metadata['script_modules']['count'] : ( isset( $request_metadata['enqueued_assets']['counts']['modules'] ) ? (int) $request_metadata['enqueued_assets']['counts']['modules'] : 0 ),
 			),
 			'sources'            => array_values( $by_source ),
 			'core_subsystems'    => $core_subsystems,
@@ -307,7 +316,7 @@ class Report {
 			'env_health'         => isset( $request_metadata['env_health'] ) ? $request_metadata['env_health'] : array(),
 			'cache_calls'        => isset( $request_metadata['cache_calls'] ) ? $request_metadata['cache_calls'] : array(),
 			'option_writes'      => isset( $request_metadata['option_writes'] ) ? $request_metadata['option_writes'] : array(),
-			'http_red_list'      => isset($http_red_list) ? $http_red_list : array(),
+			'http_red_list'      => isset( $http_red_list ) ? $http_red_list : array(),
 			'timeline'           => $lightweight ? array() : self::build_timeline( $raw_timings, $duration_ns ),
 			'cron_hooks'         => self::build_cron_hook_segments( $raw_timings, $request_metadata ),
 		);

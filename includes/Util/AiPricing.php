@@ -51,69 +51,69 @@ class AiPricing {
 			'output' => 0.0015,
 		),
 		// Aliases that map to same price families (kept explicit for fast path).
-		'gpt-4o-2024-08-06'           => array(
+		'gpt-4o-2024-08-06'          => array(
 			'input'  => 0.0025,
 			'output' => 0.01,
 		),
-		'gpt-4o-2024-11-20'           => array(
+		'gpt-4o-2024-11-20'          => array(
 			'input'  => 0.0025,
 			'output' => 0.01,
 		),
-		'gpt-4-turbo-2024-04-09'      => array(
+		'gpt-4-turbo-2024-04-09'     => array(
 			'input'  => 0.01,
 			'output' => 0.03,
 		),
-		'gpt-3.5-turbo-0125'          => array(
+		'gpt-3.5-turbo-0125'         => array(
 			'input'  => 0.0005,
 			'output' => 0.0015,
 		),
-		'gpt-3.5-turbo-1106'          => array(
+		'gpt-3.5-turbo-1106'         => array(
 			'input'  => 0.0005,
 			'output' => 0.0015,
 		),
 
 		// Anthropic direct.
-		'claude-3-5-sonnet-latest'    => array(
+		'claude-3-5-sonnet-latest'   => array(
 			'input'  => 0.003,
 			'output' => 0.015,
 		),
-		'claude-3-5-sonnet-20241022'  => array(
+		'claude-3-5-sonnet-20241022' => array(
 			'input'  => 0.003,
 			'output' => 0.015,
 		),
-		'claude-3-5-sonnet-20240620'  => array(
+		'claude-3-5-sonnet-20240620' => array(
 			'input'  => 0.003,
 			'output' => 0.015,
 		),
-		'claude-3-5-sonnet'           => array(
+		'claude-3-5-sonnet'          => array(
 			'input'  => 0.003,
 			'output' => 0.015,
 		),
-		'claude-3-5-haiku-latest'     => array(
+		'claude-3-5-haiku-latest'    => array(
 			'input'  => 0.0008,
 			'output' => 0.004,
 		),
-		'claude-3-5-haiku-20241022'   => array(
+		'claude-3-5-haiku-20241022'  => array(
 			'input'  => 0.0008,
 			'output' => 0.004,
 		),
-		'claude-3-5-haiku'            => array(
+		'claude-3-5-haiku'           => array(
 			'input'  => 0.0008,
 			'output' => 0.004,
 		),
-		'claude-3-opus-latest'        => array(
+		'claude-3-opus-latest'       => array(
 			'input'  => 0.015,
 			'output' => 0.075,
 		),
-		'claude-3-opus-20240229'      => array(
+		'claude-3-opus-20240229'     => array(
 			'input'  => 0.015,
 			'output' => 0.075,
 		),
-		'claude-3-opus'               => array(
+		'claude-3-opus'              => array(
 			'input'  => 0.015,
 			'output' => 0.075,
 		),
-		'claude-3-haiku-20240307'     => array(
+		'claude-3-haiku-20240307'    => array(
 			'input'  => 0.00025,
 			'output' => 0.00125,
 		),

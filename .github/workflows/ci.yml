@@ -10,7 +10,6 @@ jobs:
   lint:
     name: PHPCS
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
 
@@ -24,8 +23,8 @@ jobs:
         run: composer install --no-interaction --prefer-dist
 
       - name: Run PHPCS
-        run: |
-          composer lint || (composer lint:fix -- --report=summary || true; echo "PHPCS had issues — check after")
+        run: composer lint
+
 
   compatibility:
     name: PHP ${{ matrix.php }}

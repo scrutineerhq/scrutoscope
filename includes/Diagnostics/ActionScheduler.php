@@ -86,11 +86,13 @@ class ActionScheduler {
 		}
 
 		// Oldest pending.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Table name is $wpdb->prefix . 'actionscheduler_actions' — safe, not user input. No placeholders for table names in $wpdb->prepare().
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$oldest = $wpdb->get_row(
 			"SELECT action_id, hook, scheduled_date_gmt, status FROM {$table} WHERE status = 'pending' ORDER BY scheduled_date_gmt ASC LIMIT 1",
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$oldest_pending = null;
 		if ( is_array( $oldest ) && ! empty( $oldest ) ) {
@@ -119,11 +121,13 @@ class ActionScheduler {
 		// via most-recent completed entries and expose last_attempt_gmt so
 		// consumers can see recency. Duration estimate remains null unless
 		// future AS versions add it.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Table name is $wpdb->prefix . 'actionscheduler_actions' — safe, not user input. No placeholders for table names in $wpdb->prepare().
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$recent_complete = $wpdb->get_row(
 			"SELECT action_id, hook, scheduled_date_gmt, last_attempt_gmt FROM {$table} WHERE status = 'complete' ORDER BY last_attempt_gmt DESC LIMIT 1",
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$slowest_recent = null;
 		if ( is_array( $recent_complete ) && ! empty( $recent_complete ) ) {
@@ -149,11 +153,13 @@ class ActionScheduler {
 		}
 
 		// Recent failed — useful to surface webhook/renewal breakage.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// Table name is $wpdb->prefix . 'actionscheduler_actions' — safe, not user input. No placeholders for table names in $wpdb->prepare().
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$recent_failed = $wpdb->get_row(
 			"SELECT action_id, hook, scheduled_date_gmt, last_attempt_gmt, status FROM {$table} WHERE status = 'failed' ORDER BY last_attempt_gmt DESC LIMIT 1",
 			ARRAY_A
 		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$recent_failed_out = null;
 		if ( is_array( $recent_failed ) && ! empty( $recent_failed ) ) {

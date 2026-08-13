@@ -607,7 +607,7 @@ class Storage {
 
 		// Role filter: accepts 'role' or 'user_role' aliases, plus REST user_role.
 		if ( ! empty( $args['role'] ) || ! empty( $args['user_role'] ) ) {
-			$role = ! empty( $args['role'] ) ? $args['role'] : $args['user_role'];
+			$role    = ! empty( $args['role'] ) ? $args['role'] : $args['user_role'];
 			$where[] = 'user_role = %s';
 			$vals[]  = $role;
 		}
@@ -657,12 +657,12 @@ class Storage {
 
 		// Duration ms range — stored as duration_ns bigint.
 		if ( isset( $args['min_duration_ms'] ) && '' !== $args['min_duration_ms'] ) {
-			$min_ns = (int) ( floatval( $args['min_duration_ms'] ) * 1e6 );
+			$min_ns  = (int) ( floatval( $args['min_duration_ms'] ) * 1e6 );
 			$where[] = 'duration_ns >= %d';
 			$vals[]  = $min_ns;
 		}
 		if ( isset( $args['max_duration_ms'] ) && '' !== $args['max_duration_ms'] ) {
-			$max_ns = (int) ( floatval( $args['max_duration_ms'] ) * 1e6 );
+			$max_ns  = (int) ( floatval( $args['max_duration_ms'] ) * 1e6 );
 			$where[] = 'duration_ns <= %d';
 			$vals[]  = $max_ns;
 		}
