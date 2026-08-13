@@ -141,15 +141,15 @@ class Sanitizer {
 					}
 					$clean[ $key ] = self::reduce_http_call_urls( $sanitized );
 				} elseif ( 'http_red_list' === $key && is_array( $value ) ) {
-				$clean[ $key ] = self::sanitize_red_list( self::sanitize( $value ) );
-			} elseif ( 'cache_calls' === $key || 'option_writes' === $key ) {
-				// MUST #2 v1.6: cache hit/miss attribution + option write-trace.
-				// Keys are operation + caller + attribution only — no values per
-				// Constitution hard never-collect (file contents / option values).
-				// Preserve structure but run through generic sanitizer to strip
-				// filesystem paths that may appear in caller/backtrace fields.
-				$clean[ $key ] = self::sanitize( $value );
-			} elseif ( 'ability_calls' === $key && is_array( $value ) ) {
+					$clean[ $key ] = self::sanitize_red_list( self::sanitize( $value ) );
+				} elseif ( 'cache_calls' === $key || 'option_writes' === $key ) {
+					// MUST #2 v1.6: cache hit/miss attribution + option write-trace.
+					// Keys are operation + caller + attribution only — no values per
+					// Constitution hard never-collect (file contents / option values).
+					// Preserve structure but run through generic sanitizer to strip
+					// filesystem paths that may appear in caller/backtrace fields.
+					$clean[ $key ] = self::sanitize( $value );
+				} elseif ( 'ability_calls' === $key && is_array( $value ) ) {
 					// Ability names are controlled vocab — don't scrub.
 					$clean[ $key ] = $value;
 				} else {
@@ -197,7 +197,7 @@ class Sanitizer {
 	/**
 	 * Sanitize http_red_list for output — strip secret path data.
 	 *
-	 * retry_groups/failure_groups may contain 'path' and nested calls with url.
+	 * Retry_groups/failure_groups may contain 'path' and nested calls with url.
 	 * Host-only url reduction remains per D46; path replaced with [redacted-path]
 	 * placeholder to indicate grouping used path without leaking secret tokens
 	 * (e.g. Slack webhook /services/T...).

@@ -5,6 +5,21 @@ All notable changes to Scrutoscope will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.0] - 2026-08-13
+
+### Added
+- MUST #2 attribution deepening: object-cache hit/miss sampler with closest-hit + top-5 missing-key bucket, and option write-trace (who set that 2MB autoload) via `update_option` backtrace hashing
+- MUST #3 HTTP red-list + AI token pill: timeout/5xx badge, retry storm detection (3× same host+path in one profile OR 2+ failures to same host), AI token counting (actual prompt/completion if provider returns usage else chars/4 estimate), $ cost only for high-confidence direct OpenAI/Anthropic with known model pricing
+- MUST #4 Support Pack CLI: `wp scrutoscope report --redact` with robust filters — route/route-class, role, min/max duration_ms, after/before (date_from/to), limit, pinned, search, tag. REST mirrors `?route_class=woocommerce-cart&min_duration_ms=400&user_role=logged-in&per_page=5`
+- MUST #3b Action Scheduler health: queue depth pending/in-progress/failed, oldest pending age, slowest recent action from `wp_actionscheduler_actions`. AS = Woo's job queue, custom tables + async runner via WP-Cron `action_scheduler_run_queue` + non-blocking loop + WP-CLI
+- AI pricing util and HTTP red-list detector utilities
+- Object cache wrapper for instrumentation
+
+### Changed
+- Sanitizer redacts retry_groups path to `[redacted-path]`, reduces HTTP URLs to host-only on all output paths
+- Storage sanitize at write/read/output, supports cache_calls and option_writes
+- Tested up to WordPress 7.0.4
+
 ## [1.5.0] - 2026-08-05
 
 ### Added
