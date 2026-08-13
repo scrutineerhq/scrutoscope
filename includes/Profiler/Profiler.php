@@ -142,6 +142,27 @@ class Profiler {
 	private $ability_pending = array();
 
 	/**
+	 * Cache call records for hit/miss deepening (MUST #2 v1.6).
+	 *
+	 * @var array<int, array>
+	 */
+	private $cache_calls = array();
+
+	/**
+	 * Option write-trace records (MUST #2 v1.6).
+	 *
+	 * @var array<int, array>
+	 */
+	private $option_writes = array();
+
+	/**
+	 * Original object cache instance before wrapping.
+	 *
+	 * @var object|null
+	 */
+	private $cache_wrapper_original = null;
+
+	/**
 	 * Get the singleton instance.
 	 *
 	 * Public API — external integrations (e.g. Minn Admin) reach the
@@ -435,6 +456,8 @@ class Profiler {
 			'query_count'        => self::get_query_count(),
 			'queries'            => $this->get_query_log(),
 			'http_calls'         => $this->build_http_calls(),
+			'cache_calls'        => $this->build_cache_calls(),
+			'option_writes'      => $this->build_option_writes(),
 			'ability_calls'      => $this->build_ability_calls(),
 			'dev_signals'        => $this->build_dev_signals(),
 			'textdomain_jit'     => $this->build_textdomain_jit(),
@@ -605,6 +628,25 @@ class Profiler {
 		// Classify admin routes (the `wp` action doesn't fire in wp-admin).
 		add_action( 'admin_init', array( $this, 'capture_admin_route_class' ), PHP_INT_MAX );
 
+		// MUST #2 v1.6: Cache hit/miss deepening — wrap object cache.
+		try {
+			global $wp_object_cache;
+			if ( isset( $wp_object_cache ) && is_object( $wp_object_cache ) && ! ( $wp_object_cache instanceof ObjectCacheWrapper ) ) {
+				// Preserve original for restore if needed.
+				$this->cache_wrapper_original = $wp_object_cache;
+				$GLOBALS['wp_object_cache'] = new ObjectCacheWrapper( $wp_object_cache, $this );
+				$wp_object_cache = $GLOBALS['wp_object_cache'];
+			}
+		} catch ( \Throwable $e ) { unset($e); }
+
+		// MUST #2 v1.6: Options write-trace — attribute update/add/delete to source.
+		add_action( 'added_option', array( $this, 'track_option_add' ), PHP_INT_MAX, 2 );
+		add_action( 'updated_option', array( $this, 'track_option_update' ), PHP_INT_MAX, 3 );
+		add_action( 'deleted_option', array( $this, 'track_option_delete' ), PHP_INT_MAX, 1 );
+		add_action( 'added_site_option', array( $this, 'track_site_option_add' ), PHP_INT_MAX, 2 );
+		add_action( 'updated_site_option', array( $this, 'track_site_option_update' ), PHP_INT_MAX, 3 );
+		add_action( 'deleted_site_option', array( $this, 'track_site_option_delete' ), PHP_INT_MAX, 1 );
+
 		// Stop and save at shutdown.
 		// WP 6.9 moved _wp_cron from wp_loaded to shutdown priority 10 (Trac #63858).
 		// Running at PHP_INT_MAX captured spawn_cron's loopback HTTP (can be ~1s) and
@@ -676,6 +718,17 @@ class Profiler {
 		}
 
 		$this->active = false;
+		// MUST #2 v1.6: restore original object cache wrapper if we installed one.
+		try {
+			if ( null !== $this->cache_wrapper_original ) {
+				$GLOBALS['wp_object_cache'] = $this->cache_wrapper_original;
+				if ( isset( $GLOBALS['wp_object_cache'] ) ) {
+					global $wp_object_cache;
+					$wp_object_cache = $GLOBALS['wp_object_cache'];
+				}
+				$this->cache_wrapper_original = null;
+			}
+		} catch ( \Throwable $e ) { unset($e); }
 		$end_ns       = hrtime( true );
 		$duration_ns  = $end_ns - $this->request_start_ns;
 
@@ -742,6 +795,8 @@ class Profiler {
 			'query_count'        => self::get_query_count(),
 			'queries'            => $this->get_query_log(),
 			'http_calls'         => $this->build_http_calls(),
+			'cache_calls'        => $this->build_cache_calls(),
+			'option_writes'      => $this->build_option_writes(),
 			'ability_calls'      => $this->build_ability_calls(),
 			'dev_signals'        => $this->build_dev_signals(),
 			'textdomain_jit'     => $this->build_textdomain_jit(),
@@ -903,14 +958,36 @@ class Profiler {
 		if ( false !== $preempt ) {
 			return $preempt;
 		}
+		// Capture a small slice of the request body for AI token pill parsing.
+		// Must stay bounded (50KB) to avoid memory bloat.
+		$req_body_raw = '';
+		if ( isset( $parsed_args['body'] ) ) {
+			$raw = $parsed_args['body'];
+			if ( is_string( $raw ) ) {
+				$req_body_raw = $raw;
+			} elseif ( is_array( $raw ) ) {
+				// WP may pass body as array for form-encoding; turn into JSON for best-effort model detection.
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
+				$enc = wp_json_encode( $raw );
+				if ( is_string( $enc ) ) {
+					$req_body_raw = $enc;
+				}
+			}
+			if ( strlen( $req_body_raw ) > 51200 ) {
+				$req_body_raw = substr( $req_body_raw, 0, 51200 );
+			}
+		}
+
 		$this->http_pending[] = array(
-			'url'      => $url,
-			'method'   => isset( $parsed_args['method'] ) ? strtoupper( $parsed_args['method'] ) : 'GET',
-			'start_ns' => hrtime( true ),
-			'caller'   => self::get_http_caller(),
+			'url'          => $url,
+			'method'       => isset( $parsed_args['method'] ) ? strtoupper( $parsed_args['method'] ) : 'GET',
+			'start_ns'     => hrtime( true ),
+			'caller'       => self::get_http_caller(),
 			// WP requests default to blocking. 'blocking' => false is
 			// fire-and-forget — PHP doesn't wait for the response.
-			'blocking' => isset( $parsed_args['blocking'] ) ? (bool) $parsed_args['blocking'] : true,
+			'blocking'     => isset( $parsed_args['blocking'] ) ? (bool) $parsed_args['blocking'] : true,
+			'request_body' => $req_body_raw,
+			'body'         => $req_body_raw,
 		);
 		return $preempt; // Never interfere with the request.
 	}
@@ -944,19 +1021,144 @@ class Profiler {
 			$provider = \Scrutoscope\Util\AiProvider::detect( $pending['url'] );
 		}
 
+		// Preserve host + sanitized path (without query) for red-list grouping.
+		$url_host = '';
+		$url_path = '/';
+		if ( function_exists( 'wp_parse_url' ) ) {
+			$parsed = \wp_parse_url( $pending['url'] );
+		} else {
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+			$parsed = \parse_url( $pending['url'] );
+		}
+		if ( is_array( $parsed ) ) {
+			$url_host = isset( $parsed['host'] ) ? $parsed['host'] : '';
+			$url_path = isset( $parsed['path'] ) ? $parsed['path'] : '/';
+			if ( '' === $url_path ) {
+				$url_path = '/';
+			}
+		} else {
+			$url_host = $pending['url'];
+		}
+
+		// Request and response bodies for AI token pill parsing.
+		$request_body_str = '';
+		if ( isset( $pending['request_body'] ) && is_string( $pending['request_body'] ) ) {
+			$request_body_str = $pending['request_body'];
+		} elseif ( isset( $pending['body'] ) && is_string( $pending['body'] ) ) {
+			$request_body_str = $pending['body'];
+		}
+
+		$response_body_str = '';
+		if ( ! $is_error && is_array( $response ) && isset( $response['body'] ) && is_string( $response['body'] ) ) {
+			$response_body_str = $response['body'];
+			if ( strlen( $response_body_str ) > 51200 ) {
+				$response_body_str = substr( $response_body_str, 0, 51200 );
+			}
+		}
+
+		$model             = null;
+		$prompt_tokens     = null;
+		$completion_tokens = null;
+		$total_tokens      = null;
+		$estimated         = false;
+		$cost              = null;
+
+		if ( null !== $provider ) {
+			$request_json  = null;
+			$response_json = null;
+
+			if ( '' !== $request_body_str ) {
+				$decoded = json_decode( $request_body_str, true );
+				if ( JSON_ERROR_NONE === json_last_error() && is_array( $decoded ) ) {
+					$request_json = $decoded;
+				}
+			}
+
+			if ( '' !== $response_body_str ) {
+				$decoded = json_decode( $response_body_str, true );
+				if ( JSON_ERROR_NONE === json_last_error() && is_array( $decoded ) ) {
+					$response_json = $decoded;
+				}
+			}
+
+			if ( is_array( $response_json ) && isset( $response_json['model'] ) && is_string( $response_json['model'] ) ) {
+				$model = $response_json['model'];
+			} elseif ( is_array( $request_json ) && isset( $request_json['model'] ) && is_string( $request_json['model'] ) ) {
+				$model = $request_json['model'];
+			} elseif ( is_array( $response_json ) && isset( $response_json['modelId'] ) && is_string( $response_json['modelId'] ) ) {
+				$model = $response_json['modelId'];
+			}
+
+			if ( is_array( $response_json ) ) {
+				// OpenAI: usage.prompt_tokens / completion_tokens / total_tokens.
+				if ( isset( $response_json['usage']['prompt_tokens'] ) && is_numeric( $response_json['usage']['prompt_tokens'] ) ) {
+					$prompt_tokens = (int) $response_json['usage']['prompt_tokens'];
+				} elseif ( isset( $response_json['usage']['input_tokens'] ) && is_numeric( $response_json['usage']['input_tokens'] ) ) {
+					$prompt_tokens = (int) $response_json['usage']['input_tokens'];
+				} elseif ( isset( $response_json['usageMetadata']['promptTokenCount'] ) && is_numeric( $response_json['usageMetadata']['promptTokenCount'] ) ) {
+					$prompt_tokens = (int) $response_json['usageMetadata']['promptTokenCount'];
+				}
+
+				if ( isset( $response_json['usage']['completion_tokens'] ) && is_numeric( $response_json['usage']['completion_tokens'] ) ) {
+					$completion_tokens = (int) $response_json['usage']['completion_tokens'];
+				} elseif ( isset( $response_json['usage']['output_tokens'] ) && is_numeric( $response_json['usage']['output_tokens'] ) ) {
+					$completion_tokens = (int) $response_json['usage']['output_tokens'];
+				} elseif ( isset( $response_json['usageMetadata']['candidatesTokenCount'] ) && is_numeric( $response_json['usageMetadata']['candidatesTokenCount'] ) ) {
+					$completion_tokens = (int) $response_json['usageMetadata']['candidatesTokenCount'];
+				}
+
+				if ( isset( $response_json['usage']['total_tokens'] ) && is_numeric( $response_json['usage']['total_tokens'] ) ) {
+					$total_tokens = (int) $response_json['usage']['total_tokens'];
+				} elseif ( isset( $response_json['usageMetadata']['totalTokenCount'] ) && is_numeric( $response_json['usageMetadata']['totalTokenCount'] ) ) {
+					$total_tokens = (int) $response_json['usageMetadata']['totalTokenCount'];
+				}
+			}
+
+			if ( null === $total_tokens && null !== $prompt_tokens && null !== $completion_tokens ) {
+				$total_tokens = $prompt_tokens + $completion_tokens;
+			}
+
+			if ( null === $prompt_tokens && null === $completion_tokens && null === $total_tokens ) {
+				$combined_len = strlen( $request_body_str ) + strlen( $response_body_str );
+				if ( $combined_len > 0 ) {
+					$est          = (int) ceil( $combined_len / 4 );
+					$total_tokens = $est > 0 ? $est : 1;
+					$estimated    = true;
+				}
+			}
+
+			// Cost only for direct OpenAI / Anthropic + known model + real tokens (high-confidence per GOAL). OpenRouter = tokens only.
+			if ( ! $estimated && null !== $model && ( 'openai' === $provider || 'anthropic' === $provider ) ) {
+				if ( class_exists( '\\Scrutoscope\\Util\\AiPricing' ) ) {
+					$cost = \Scrutoscope\Util\AiPricing::calculate_cost( $prompt_tokens, $completion_tokens, $model );
+				}
+			}
+		}
+
 		$this->http_calls[] = array(
-			'url'         => $pending['url'],
-			'method'      => $pending['method'],
-			'status'      => $status,
-			'start_ns'    => $pending['start_ns'],
-			'end_ns'      => $end_ns,
-			'duration_ns' => max( 0, $end_ns - $pending['start_ns'] ),
-			'caller'      => $pending['caller'],
-			'is_error'    => $is_error,
-			'blocking'    => $pending['blocking'],
-			'provider'    => $provider,
+			'url'               => $pending['url'],
+			'url_host'          => $url_host,
+			'url_path'          => $url_path,
+			'host'              => $url_host,
+			'path'              => $url_path,
+			'method'            => $pending['method'],
+			'status'            => $status,
+			'start_ns'          => $pending['start_ns'],
+			'end_ns'            => $end_ns,
+			'duration_ns'       => max( 0, $end_ns - $pending['start_ns'] ),
+			'caller'            => $pending['caller'],
+			'is_error'          => $is_error,
+			'blocking'          => $pending['blocking'],
+			'provider'          => $provider,
+			'model'             => $model,
+			'prompt_tokens'     => $prompt_tokens,
+			'completion_tokens' => $completion_tokens,
+			'total_tokens'      => $total_tokens,
+			'estimated'         => $estimated,
+			'cost'              => $cost,
 		);
 	}
+
 
 	/**
 	 * Build HTTP call data with offsets relative to request start.
@@ -972,16 +1174,26 @@ class Profiler {
 				$provider = \Scrutoscope\Util\AiProvider::detect( $call['url'] );
 			}
 			$calls[] = array(
-				'url'         => $call['url'],
-				'method'      => $call['method'],
-				'status'      => $call['status'],
-				'duration_ns' => $call['duration_ns'],
-				'duration_ms' => round( $call['duration_ns'] / 1e6, 2 ),
-				'offset_ns'   => $offset_ns,
-				'caller'      => $call['caller'],
-				'is_error'    => $call['is_error'],
-				'blocking'    => isset( $call['blocking'] ) ? $call['blocking'] : true,
-				'provider'    => $provider,
+				'url'               => $call['url'],
+				'url_host'          => isset( $call['url_host'] ) ? $call['url_host'] : ( isset( $call['host'] ) ? $call['host'] : '' ),
+				'url_path'          => isset( $call['url_path'] ) ? $call['url_path'] : ( isset( $call['path'] ) ? $call['path'] : '/' ),
+				'host'              => isset( $call['host'] ) ? $call['host'] : ( isset( $call['url_host'] ) ? $call['url_host'] : '' ),
+				'path'              => isset( $call['path'] ) ? $call['path'] : ( isset( $call['url_path'] ) ? $call['url_path'] : '/' ),
+				'method'            => $call['method'],
+				'status'            => $call['status'],
+				'duration_ns'       => $call['duration_ns'],
+				'duration_ms'       => round( $call['duration_ns'] / 1e6, 2 ),
+				'offset_ns'         => $offset_ns,
+				'caller'            => $call['caller'],
+				'is_error'          => $call['is_error'],
+				'blocking'          => isset( $call['blocking'] ) ? $call['blocking'] : true,
+				'provider'          => $provider,
+				'model'             => isset( $call['model'] ) ? $call['model'] : null,
+				'prompt_tokens'     => isset( $call['prompt_tokens'] ) ? $call['prompt_tokens'] : null,
+				'completion_tokens' => isset( $call['completion_tokens'] ) ? $call['completion_tokens'] : null,
+				'total_tokens'      => isset( $call['total_tokens'] ) ? $call['total_tokens'] : null,
+				'estimated'         => isset( $call['estimated'] ) ? $call['estimated'] : false,
+				'cost'              => isset( $call['cost'] ) ? $call['cost'] : null,
 			);
 		}
 
@@ -1087,6 +1299,375 @@ class Profiler {
 			}
 		);
 		return $calls;
+	}
+
+	/**
+	 * Build cache call data with offsets (MUST #2 v1.6).
+	 *
+	 * Returns sanitized aggregates — operation, key, group, hit/miss flag,
+	 * caller chain, and attribution. Values are never persisted.
+	 *
+	 * @return array
+	 */
+	private function build_cache_calls() {
+		$calls = array();
+		foreach ( $this->cache_calls as $c ) {
+			if ( ! is_array( $c ) ) {
+				continue;
+			}
+			$offset = isset( $c['t'] ) ? max( 0, (int) $c['t'] - (int) $this->request_start_ns ) : 0;
+			$calls[] = array(
+				'key'         => isset( $c['key'] ) ? (string) $c['key'] : '',
+				'group'       => isset( $c['group'] ) ? (string) $c['group'] : 'default',
+				'op'          => isset( $c['op'] ) ? (string) $c['op'] : 'get',
+				'hit'         => array_key_exists( 'hit', $c ) ? ( null === $c['hit'] ? null : ! empty( $c['hit'] ) ) : null,
+				'caller'      => isset( $c['caller'] ) ? (string) $c['caller'] : '',
+				'attribution' => isset( $c['attribution'] ) ? $c['attribution'] : array(
+					'type' => 'unknown',
+					'slug' => '',
+					'name' => '',
+				),
+				'offset_ns'   => $offset,
+			);
+			if ( count( $calls ) >= 1000 ) {
+				break;
+			}
+		}
+		return $calls;
+	}
+
+	/**
+	 * Build option write-trace data (MUST #2 v1.6).
+	 *
+	 * Aggregate only — option name, action (add/update/delete),
+	 * autoload flag when known, caller, attribution, and offset.
+	 * Option values are never stored.
+	 *
+	 * @return array
+	 */
+	private function build_option_writes() {
+		$calls = array();
+		foreach ( $this->option_writes as $c ) {
+			if ( ! is_array( $c ) ) {
+				continue;
+			}
+			$offset = isset( $c['t'] ) ? max( 0, (int) $c['t'] - (int) $this->request_start_ns ) : 0;
+			$calls[] = array(
+				'option'      => isset( $c['option'] ) ? (string) $c['option'] : '',
+				'action'      => isset( $c['action'] ) ? (string) $c['action'] : '',
+				'autoload'    => isset( $c['autoload'] ) ? (string) $c['autoload'] : '',
+				'caller'      => isset( $c['caller'] ) ? (string) $c['caller'] : '',
+				'attribution' => isset( $c['attribution'] ) ? $c['attribution'] : array(
+					'type' => 'unknown',
+					'slug' => '',
+					'name' => '',
+				),
+				'offset_ns'   => $offset,
+			);
+			if ( count( $calls ) >= 500 ) {
+				break;
+			}
+		}
+		return $calls;
+	}
+
+	/**
+	 * Record a cache operation.
+	 *
+	 * Supports both signatures:
+	 *  - add_cache_call( array $entry )
+	 *  - add_cache_call( string $op, string $key, string $group, bool|null $hit, array $caller_info = null )
+	 *
+	 * The wrapper passes an associative array entry; older call-sites may use
+	 * the discrete-argument form. Both funnel to the same capped buffer.
+	 *
+	 * @param mixed $entry_or_op Operation name or full entry array.
+	 * @param string|null $key    Cache key when using discrete args.
+	 * @param string|null $group  Cache group.
+	 * @param bool|null   $hit    Hit flag for get operations.
+	 * @param array|null  $caller Optional caller attribution override.
+	 */
+	public function add_cache_call( $entry_or_op, $key = null, $group = null, $hit = null, $caller = null ) {
+		// Discrete args path: add_cache_call( $op, $key, $group, $hit ).
+		if ( is_string( $entry_or_op ) && null !== $key ) {
+			$op    = $entry_or_op;
+			$cinfo = is_array( $caller ) ? $caller : $this->get_cache_caller();
+			$entry = array(
+				'key'         => (string) $key,
+				'group'       => null !== $group ? (string) $group : 'default',
+				'op'          => $op,
+				'hit'         => $hit,
+				'caller'      => isset( $cinfo['caller'] ) ? $cinfo['caller'] : '',
+				'attribution' => isset( $cinfo['attribution'] ) ? $cinfo['attribution'] : array(
+					'type' => 'unknown',
+					'slug' => '',
+					'name' => '',
+				),
+				't'           => hrtime( true ),
+			);
+			if ( count( $this->cache_calls ) < 1200 ) {
+				$this->cache_calls[] = $entry;
+			}
+			return;
+		}
+
+		// Array entry path (preferred by wrapper).
+		if ( is_array( $entry_or_op ) ) {
+			if ( count( $this->cache_calls ) < 1200 ) {
+				$this->cache_calls[] = $entry_or_op;
+			}
+			return;
+		}
+
+		// Fallback: treat first arg as generic op.
+		if ( count( $this->cache_calls ) < 1200 ) {
+			$this->cache_calls[] = array(
+				'key'   => null !== $key ? (string) $key : '',
+				'group' => null !== $group ? (string) $group : 'default',
+				'op'    => (string) $entry_or_op,
+				'hit'   => $hit,
+				't'     => hrtime( true ),
+			);
+		}
+	}
+
+	/**
+	 * Resolve caller for cache operations (discrete-arg path).
+	 *
+	 * @return array{caller: string, attribution: array}
+	 */
+	private function get_cache_caller() {
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
+		$trace = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 20 );
+		$skip  = array( 'Profiler', 'ObjectCacheWrapper', 'WP_Hook', 'WP_Object_Cache' );
+		$parts = array();
+		$file  = '';
+		foreach ( $trace as $fr ) {
+			$cls = isset( $fr['class'] ) ? $fr['class'] : '';
+			$f   = isset( $fr['file'] ) ? $fr['file'] : '';
+			$fn  = isset( $fr['function'] ) ? $fr['function'] : '';
+			if ( '' !== $cls ) {
+				$keep = true;
+				foreach ( $skip as $s ) {
+					if ( false !== strpos( $cls, $s ) ) {
+						$keep = false;
+						break;
+					}
+				}
+				if ( ! $keep ) {
+					continue;
+				}
+			}
+			if ( '' !== $f && ( false !== strpos( $f, 'Profiler.php' ) || false !== strpos( $f, 'ObjectCacheWrapper.php' ) || false !== strpos( $f, 'class-wp-hook.php' ) ) ) {
+				continue;
+			}
+			if ( '' === $file && '' !== $f ) {
+				$file = $f;
+			}
+			if ( '' !== $fn ) {
+				$label = $fn;
+				if ( '' !== $cls ) {
+					$label = $cls . '::' . $fn;
+				}
+				$parts[] = $label;
+			}
+			if ( count( $parts ) >= 3 ) {
+				break;
+			}
+		}
+		$attr = array(
+			'type' => 'unknown',
+			'slug' => '',
+			'name' => '',
+		);
+		if ( '' !== $file && class_exists( '\\Scrutoscope\\Profiler\\Attribution' ) ) {
+			try {
+				$attr = \Scrutoscope\Profiler\Attribution::classify( $file );
+			} catch ( \Throwable $e ) {
+				unset( $e );
+			}
+		}
+		return array(
+			'caller'      => implode( ' → ', $parts ),
+			'attribution' => $attr,
+		);
+	}
+
+	/**
+	 * Record an option add action.
+	 *
+	 * @param string $option Option name.
+	 * @param mixed  $value  Option value (ignored, not stored).
+	 */
+	public function track_option_add( $option, $value ) {
+		$this->add_option_write( $option, 'add', '', $value );
+	}
+
+	/**
+	 * Record an option update action.
+	 *
+	 * @param string $option Option name.
+	 * @param mixed  $old_value Old value (ignored).
+	 * @param mixed  $value New value (ignored).
+	 */
+	public function track_option_update( $option, $old_value, $value ) {
+		unset( $old_value );
+		$this->add_option_write( $option, 'update', '', $value );
+	}
+
+	/**
+	 * Record an option delete action.
+	 *
+	 * @param string $option Option name.
+	 */
+	public function track_option_delete( $option ) {
+		$this->add_option_write( $option, 'delete', '', null );
+	}
+
+	/**
+	 * Record a site-option add action.
+	 *
+	 * @param string $option Option name.
+	 * @param mixed  $value  Option value.
+	 */
+	public function track_site_option_add( $option, $value ) {
+		$this->add_option_write( $option, 'add_site', '', $value );
+	}
+
+	/**
+	 * Record a site-option update action.
+	 *
+	 * @param string $option    Option name.
+	 * @param mixed  $old_value Old value.
+	 * @param mixed  $value     New value.
+	 */
+	public function track_site_option_update( $option, $old_value, $value ) {
+		unset( $old_value );
+		$this->add_option_write( $option, 'update_site', '', $value );
+	}
+
+	/**
+	 * Record a site-option delete action.
+	 *
+	 * @param string $option Option name.
+	 */
+	public function track_site_option_delete( $option ) {
+		$this->add_option_write( $option, 'delete_site', '', null );
+	}
+
+	/**
+	 * Push an option write entry with attribution.
+	 *
+	 * Never persists the option value — tracing is key + action + caller only,
+	 * per the output boundary invariant. Autoload flag is read when DB row is
+	 * determinable without value exposure.
+	 *
+	 * @param string $option  Option name.
+	 * @param string $action  Operation type.
+	 * @param string $autoload Autoload flag when known.
+	 * @param mixed  $value   Ignored.
+	 */
+	private function add_option_write( $option, $action, $autoload, $value ) {
+		$caller = $this->get_option_caller();
+
+		// Attempt to resolve autoload flag without reading the value.
+		$auto = (string) $autoload;
+		if ( '' === $auto && '' !== $option ) {
+			// For update_option there is an explicit autoload argument only via
+			// `add_option`'s fourth param which our hooks do not receive; try
+			// $wpdb lookup for autoload column (size-only safe) but cap that
+			// work to avoid per-write query on high-churn sites.
+			if ( isset( $GLOBALS['wpdb'] ) && count( $this->option_writes ) < 50 ) {
+				global $wpdb;
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$row = $wpdb->get_row(
+					$wpdb->prepare(
+						"SELECT autoload FROM {$wpdb->options} WHERE option_name = %s LIMIT 1",
+						$option
+					),
+					ARRAY_A
+				);
+				if ( is_array( $row ) && isset( $row['autoload'] ) ) {
+					$auto = (string) $row['autoload'];
+				}
+			}
+		}
+
+		$this->option_writes[] = array(
+			'option'      => (string) $option,
+			'action'      => (string) $action,
+			'autoload'    => $auto,
+			'caller'      => isset( $caller['caller'] ) ? $caller['caller'] : '',
+			'attribution' => isset( $caller['attribution'] ) ? $caller['attribution'] : array(
+				'type' => 'unknown',
+				'slug' => '',
+				'name' => '',
+			),
+			't'           => hrtime( true ),
+		);
+		unset( $value );
+	}
+
+	/**
+	 * Attribute an option write to its plugin/theme caller.
+	 *
+	 * @return array{caller: string, attribution: array}
+	 */
+	private function get_option_caller() {
+		// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_debug_backtrace
+		$trace = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 20 );
+		$skip  = array( 'Profiler', 'WP_Hook', 'wpdb' );
+		$parts = array();
+		$file  = '';
+		foreach ( $trace as $fr ) {
+			$cls = isset( $fr['class'] ) ? $fr['class'] : '';
+			$f   = isset( $fr['file'] ) ? $fr['file'] : '';
+			$fn  = isset( $fr['function'] ) ? $fr['function'] : '';
+			if ( '' !== $cls ) {
+				$keep = true;
+				foreach ( $skip as $s ) {
+					if ( false !== strpos( $cls, $s ) ) {
+						$keep = false;
+						break;
+					}
+				}
+				if ( ! $keep ) {
+					continue;
+				}
+			}
+			if ( '' !== $f && ( false !== strpos( $f, 'Profiler.php' ) || false !== strpos( $f, 'class-wp-hook.php' ) ) ) {
+				continue;
+			}
+			if ( '' === $file && '' !== $f ) {
+				$file = $f;
+			}
+			if ( '' !== $fn ) {
+				$label = $fn;
+				if ( '' !== $cls ) {
+					$label = $cls . '::' . $fn;
+				}
+				$parts[] = $label;
+			}
+			if ( count( $parts ) >= 3 ) {
+				break;
+			}
+		}
+		$attr = array(
+			'type' => 'unknown',
+			'slug' => '',
+			'name' => '',
+		);
+		if ( '' !== $file && class_exists( '\\Scrutoscope\\Profiler\\Attribution' ) ) {
+			try {
+				$attr = \Scrutoscope\Profiler\Attribution::classify( $file );
+			} catch ( \Throwable $e ) {
+				unset( $e );
+			}
+		}
+		return array(
+			'caller'      => implode( ' → ', $parts ),
+			'attribution' => $attr,
+		);
 	}
 
 	/**

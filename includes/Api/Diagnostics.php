@@ -88,6 +88,16 @@ class Diagnostics {
 			$data['scale'] = self::collect_scale();
 		}
 
+		// Action Scheduler health — read-only queue stats (MUST #3b v1.6).
+		try {
+			if ( class_exists( '\\Scrutoscope\\Diagnostics\\ActionScheduler' ) ) {
+				$data['action_scheduler'] = \Scrutoscope\Diagnostics\ActionScheduler::collect();
+			}
+		} catch ( \Throwable $e ) {
+			// Best-effort, never break diagnostics.
+			unset( $e );
+		}
+
 		return Sanitizer::sanitize( $data );
 	}
 

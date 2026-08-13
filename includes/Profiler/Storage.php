@@ -70,6 +70,58 @@ class Storage {
 					// attribution; the path never reaches storage or a share.
 					$profile_data['http_calls'][ $i ]['url'] = self::strip_url_to_host( $call['url'] );
 				}
+				// MUST #3 v1.6: host/path/url_host/url_path are internal helpers for
+				// retry-storm grouping only. Per D46/D51, persisted url stays host-only.
+				// Remove separate fields so legacy rows cannot leak a secret path via
+				// rest/shares, while Report::compile still uses them pre-persist.
+				foreach ( array( 'host', 'path', 'url_host', 'url_path' ) as $k ) {
+					if ( isset( $profile_data['http_calls'][ $i ][ $k ] ) ) {
+						unset( $profile_data['http_calls'][ $i ][ $k ] );
+					}
+				}
+			}
+		}
+
+		// MUST #3 v1.6: http_red_list contains host/path grouping for storm detection.
+		// Path may contain secret tokens (see D46). Sanitize to host only prior to
+		// persistence so shared reports never leak path secrets. Counts remain accurate.
+		if ( ! empty( $profile_data['http_red_list'] ) && is_array( $profile_data['http_red_list'] ) ) {
+			if ( ! empty( $profile_data['http_red_list']['retry_groups'] ) && is_array( $profile_data['http_red_list']['retry_groups'] ) ) {
+				foreach ( $profile_data['http_red_list']['retry_groups'] as $ri => $rg ) {
+					if ( isset( $rg['path'] ) ) {
+						// Keep only host for shareability; strip path containing possible token.
+						// Replace with safe placeholder to indicate path was used for grouping.
+						$profile_data['http_red_list']['retry_groups'][ $ri ]['path'] = '[redacted-path]';
+					}
+					if ( ! empty( $rg['calls'] ) && is_array( $rg['calls'] ) ) {
+						foreach ( $rg['calls'] as $ci => $c ) {
+							if ( isset( $c['url'] ) ) {
+								$profile_data['http_red_list']['retry_groups'][ $ri ]['calls'][ $ci ]['url'] = self::strip_url_to_host( $c['url'] );
+							}
+							foreach ( array( 'host', 'path', 'url_host', 'url_path' ) as $k ) {
+								if ( isset( $profile_data['http_red_list']['retry_groups'][ $ri ]['calls'][ $ci ][ $k ] ) ) {
+									unset( $profile_data['http_red_list']['retry_groups'][ $ri ]['calls'][ $ci ][ $k ] );
+								}
+							}
+						}
+					}
+				}
+			}
+			if ( ! empty( $profile_data['http_red_list']['failure_groups'] ) && is_array( $profile_data['http_red_list']['failure_groups'] ) ) {
+				foreach ( $profile_data['http_red_list']['failure_groups'] as $fi => $fg ) {
+					if ( ! empty( $fg['calls'] ) && is_array( $fg['calls'] ) ) {
+						foreach ( $fg['calls'] as $ci => $c ) {
+							if ( isset( $c['url'] ) ) {
+								$profile_data['http_red_list']['failure_groups'][ $fi ]['calls'][ $ci ]['url'] = self::strip_url_to_host( $c['url'] );
+							}
+							foreach ( array( 'host', 'path', 'url_host', 'url_path' ) as $k ) {
+								if ( isset( $profile_data['http_red_list']['failure_groups'][ $fi ]['calls'][ $ci ][ $k ] ) ) {
+									unset( $profile_data['http_red_list']['failure_groups'][ $fi ]['calls'][ $ci ][ $k ] );
+								}
+							}
+						}
+					}
+				}
 			}
 		}
 
@@ -553,18 +605,66 @@ class Storage {
 			array_push( $vals, $like, $like, $like, $like );
 		}
 
+		// Role filter: accepts 'role' or 'user_role' aliases, plus REST user_role.
+		if ( ! empty( $args['role'] ) || ! empty( $args['user_role'] ) ) {
+			$role = ! empty( $args['role'] ) ? $args['role'] : $args['user_role'];
+			$where[] = 'user_role = %s';
+			$vals[]  = $role;
+		}
+
+		// Pinned boolean alias: REST ?pinned=1 or CLI --pinned, maps to pinned_only.
+		if ( isset( $args['pinned'] ) ) {
+			$pinned = $args['pinned'];
+			// Normalize string bool.
+			if ( is_string( $pinned ) ) {
+				$pinned = in_array( strtolower( $pinned ), array( '1', 'true', 'yes' ), true );
+			}
+			if ( $pinned ) {
+				$where[] = 'is_pinned = 1';
+			} elseif ( false === $pinned || '0' === $args['pinned'] ) {
+				$where[] = 'is_pinned = 0';
+			}
+		}
+
 		if ( ! empty( $args['pinned_only'] ) ) {
 			$where[] = 'is_pinned = 1';
 		}
 
-		if ( ! empty( $args['date_from'] ) ) {
-			$where[] = 'captured_at >= %s';
-			$vals[]  = $args['date_from'] . ' 00:00:00';
+		// Date filters support aliases after/before + date_from/date_to.
+		$date_from = ! empty( $args['date_from'] ) ? $args['date_from'] : ( ! empty( $args['after'] ) ? $args['after'] : '' );
+		$date_to   = ! empty( $args['date_to'] ) ? $args['date_to'] : ( ! empty( $args['before'] ) ? $args['before'] : '' );
+
+		if ( ! empty( $date_from ) ) {
+			// Allow full datetime or Y-m-d; if date only, use start of day.
+			if ( strlen( $date_from ) <= 10 ) {
+				$where[] = 'captured_at >= %s';
+				$vals[]  = $date_from . ' 00:00:00';
+			} else {
+				$where[] = 'captured_at >= %s';
+				$vals[]  = $date_from;
+			}
 		}
 
-		if ( ! empty( $args['date_to'] ) ) {
-			$where[] = 'captured_at <= %s';
-			$vals[]  = $args['date_to'] . ' 23:59:59';
+		if ( ! empty( $date_to ) ) {
+			if ( strlen( $date_to ) <= 10 ) {
+				$where[] = 'captured_at <= %s';
+				$vals[]  = $date_to . ' 23:59:59';
+			} else {
+				$where[] = 'captured_at <= %s';
+				$vals[]  = $date_to;
+			}
+		}
+
+		// Duration ms range — stored as duration_ns bigint.
+		if ( isset( $args['min_duration_ms'] ) && '' !== $args['min_duration_ms'] ) {
+			$min_ns = (int) ( floatval( $args['min_duration_ms'] ) * 1e6 );
+			$where[] = 'duration_ns >= %d';
+			$vals[]  = $min_ns;
+		}
+		if ( isset( $args['max_duration_ms'] ) && '' !== $args['max_duration_ms'] ) {
+			$max_ns = (int) ( floatval( $args['max_duration_ms'] ) * 1e6 );
+			$where[] = 'duration_ns <= %d';
+			$vals[]  = $max_ns;
 		}
 
 		$where_sql = implode( ' AND ', $where );

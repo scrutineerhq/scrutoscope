@@ -39,12 +39,42 @@ use WP_CLI\Utils;
 class Commands {
 
 	/**
-	 * List saved profiles.
+	 * List saved profiles with robust filters (route/route-class, role, duration, date, pinned, search, tag).
 	 *
 	 * ## OPTIONS
 	 *
 	 * [--route=<route_key>]
 	 * : Filter by route key (e.g. "GET:/wp-admin/index.php").
+	 *
+	 * [--route-class=<class>]
+	 * : Filter by route class (e.g. woocommerce-cart, wp-admin).
+	 *
+	 * [--role=<role>]
+	 * : Filter by user role (logged-in role name or anonymous).
+	 *
+	 * [--min-duration-ms=<ms>]
+	 * : Minimum duration in milliseconds.
+	 *
+	 * [--max-duration-ms=<ms>]
+	 * : Maximum duration in milliseconds.
+	 *
+	 * [--after=<date>]
+	 * : Filter after date (Y-m-d or Y-m-d H:i:s). Alias for --date-from.
+	 *
+	 * [--before=<date>]
+	 * : Filter before date. Alias for --date-to.
+	 *
+	 * [--date-from=<date>]
+	 * : Filter from date (Y-m-d).
+	 *
+	 * [--date-to=<date>]
+	 * : Filter to date (Y-m-d).
+	 *
+	 * [--search=<text>]
+	 * : Free-text search across route key, URL, note, tags.
+	 *
+	 * [--tag=<tag>]
+	 * : Filter by tag (partial match).
 	 *
 	 * [--pinned]
 	 * : Show only pinned profiles.
@@ -69,7 +99,9 @@ class Commands {
 	 *
 	 *     wp scrutoscope list --limit=10
 	 *     wp scrutoscope list --route="POST:/wp-admin/admin-ajax.php" --format=json
-	 *     wp scrutoscope list --pinned
+	 *     wp scrutoscope list --route-class=woocommerce-cart --min-duration-ms=400
+	 *     wp scrutoscope list --role=administrator --pinned
+	 *     wp scrutoscope list --search=cart --tag=slow
 	 *
 	 * @subcommand list
 	 *
@@ -84,6 +116,51 @@ class Commands {
 		$route = Utils\get_flag_value( $assoc_args, 'route', '' );
 		if ( $route ) {
 			$search_args['route_key'] = $route;
+		}
+
+		$route_class = Utils\get_flag_value( $assoc_args, 'route-class', '' );
+		if ( $route_class ) {
+			$search_args['route_class'] = $route_class;
+		}
+
+		$role = Utils\get_flag_value( $assoc_args, 'role', '' );
+		if ( $role ) {
+			$search_args['role'] = $role;
+		}
+
+		$min_ms = Utils\get_flag_value( $assoc_args, 'min-duration-ms', '' );
+		if ( '' !== $min_ms && null !== $min_ms ) {
+			$search_args['min_duration_ms'] = $min_ms;
+		}
+		$max_ms = Utils\get_flag_value( $assoc_args, 'max-duration-ms', '' );
+		if ( '' !== $max_ms && null !== $max_ms ) {
+			$search_args['max_duration_ms'] = $max_ms;
+		}
+
+		$after = Utils\get_flag_value( $assoc_args, 'after', '' );
+		if ( $after ) {
+			$search_args['after'] = $after;
+		}
+		$before = Utils\get_flag_value( $assoc_args, 'before', '' );
+		if ( $before ) {
+			$search_args['before'] = $before;
+		}
+		$date_from = Utils\get_flag_value( $assoc_args, 'date-from', '' );
+		if ( $date_from ) {
+			$search_args['date_from'] = $date_from;
+		}
+		$date_to = Utils\get_flag_value( $assoc_args, 'date-to', '' );
+		if ( $date_to ) {
+			$search_args['date_to'] = $date_to;
+		}
+
+		$search = Utils\get_flag_value( $assoc_args, 'search', '' );
+		if ( $search ) {
+			$search_args['search'] = $search;
+		}
+		$tag = Utils\get_flag_value( $assoc_args, 'tag', '' );
+		if ( $tag ) {
+			$search_args['tag'] = $tag;
 		}
 
 		if ( Utils\get_flag_value( $assoc_args, 'pinned', false ) ) {
@@ -386,6 +463,347 @@ class Commands {
 		} else {
 			WP_CLI::log( $json );
 		}
+	}
+
+	/**
+
+	 * Generate a redacted support report for sharing.
+	 *
+	 * ## OPTIONS
+	 *
+	 * [--route=<route_key>]
+	 * : Filter by route key (e.g. "GET:/wp-admin/index.php").
+	 *
+	 * [--route-class=<class>]
+	 * : Filter by route class (e.g. woocommerce-cart, wp-admin).
+	 *
+	 * [--role=<role>]
+	 * : Filter by user role (logged-in role name or anonymous).
+	 *
+	 * [--min-duration-ms=<ms>]
+	 * : Minimum duration in milliseconds.
+	 *
+	 * [--max-duration-ms=<ms>]
+	 * : Maximum duration in milliseconds.
+	 *
+	 * [--after=<date>]
+	 * : Filter after date (Y-m-d or Y-m-d H:i:s). Alias for --date-from.
+	 *
+	 * [--before=<date>]
+	 * : Filter before date. Alias for --date-to.
+	 *
+	 * [--search=<text>]
+	 * : Free-text search across route key, URL, note, tags.
+	 *
+	 * [--tag=<tag>]
+	 * : Filter by tag (partial match).
+	 *
+	 * [--pinned]
+	 * : Show only pinned profiles.
+	 *
+	 * [--limit=<n>]
+	 * : Maximum rows to return.
+	 * ---
+	 * default: 20
+	 * ---
+	 *
+	 * [--format=<format>]
+	 * : Output format.
+	 * ---
+	 * default: table
+	 * options:
+	 *   - table
+	 *   - json
+	 *   - markdown
+	 * ---
+	 *
+	 * [--redact]
+	 * : Strip sensitive values (paths, creds, PII). Default true.
+	 *
+	 * [--no-redact]
+	 * : Disable redaction for local-only inspection.
+	 *
+	 * [--output-markdown]
+	 * : Force markdown output regardless of --format.
+	 *
+	 * ## EXAMPLES
+	 *
+	 *     wp scrutoscope report --redact --format=markdown
+	 *     wp scrutoscope report --route-class=woocommerce-cart --min-duration-ms=400
+	 *     wp scrutoscope report --role=administrator --pinned --limit=10
+	 *     wp scrutoscope report --search=cart --tag=slow --output-markdown
+	 *
+	 * @param array $args       Positional arguments.
+	 * @param array $assoc_args Associative arguments.
+	 */
+	public function report( $args, $assoc_args ) {
+		$search_args = array(
+			'limit' => (int) Utils\get_flag_value( $assoc_args, 'limit', 20 ),
+		);
+
+		$route = Utils\get_flag_value( $assoc_args, 'route', '' );
+		if ( $route ) {
+			$search_args['route_key'] = $route;
+		}
+
+		$route_class = Utils\get_flag_value( $assoc_args, 'route-class', '' );
+		if ( $route_class ) {
+			$search_args['route_class'] = $route_class;
+		}
+
+		$role = Utils\get_flag_value( $assoc_args, 'role', '' );
+		if ( $role ) {
+			$search_args['role'] = $role;
+		}
+
+		$min_ms = Utils\get_flag_value( $assoc_args, 'min-duration-ms', '' );
+		if ( '' !== $min_ms && null !== $min_ms ) {
+			$search_args['min_duration_ms'] = $min_ms;
+		}
+		$max_ms = Utils\get_flag_value( $assoc_args, 'max-duration-ms', '' );
+		if ( '' !== $max_ms && null !== $max_ms ) {
+			$search_args['max_duration_ms'] = $max_ms;
+		}
+
+		$after = Utils\get_flag_value( $assoc_args, 'after', '' );
+		if ( $after ) {
+			$search_args['after'] = $after;
+		}
+		$before = Utils\get_flag_value( $assoc_args, 'before', '' );
+		if ( $before ) {
+			$search_args['before'] = $before;
+		}
+		$date_from = Utils\get_flag_value( $assoc_args, 'date-from', '' );
+		if ( $date_from ) {
+			$search_args['date_from'] = $date_from;
+		}
+		$date_to = Utils\get_flag_value( $assoc_args, 'date-to', '' );
+		if ( $date_to ) {
+			$search_args['date_to'] = $date_to;
+		}
+
+		$search = Utils\get_flag_value( $assoc_args, 'search', '' );
+		if ( $search ) {
+			$search_args['search'] = $search;
+		}
+		$tag = Utils\get_flag_value( $assoc_args, 'tag', '' );
+		if ( $tag ) {
+			$search_args['tag'] = $tag;
+		}
+
+		if ( Utils\get_flag_value( $assoc_args, 'pinned', false ) ) {
+			$search_args['pinned_only'] = true;
+		}
+
+		$search_result = Storage::search_profiles( $search_args );
+
+		// Normalize both legacy (flat array) and paginated results.
+		$profiles = $search_result;
+		if ( is_array( $search_result ) && isset( $search_result['profiles'] ) ) {
+			$profiles = $search_result['profiles'];
+		}
+
+		if ( empty( $profiles ) ) {
+			WP_CLI::log( 'No profiles found.' );
+			return;
+		}
+
+		// --redact defaults to true (MUST for GitHub issue sharing). Support --no-redact.
+		$redact = true;
+		if ( array_key_exists( 'no-redact', $assoc_args ) ) {
+			$redact = false;
+		} elseif ( array_key_exists( 'redact', $assoc_args ) ) {
+			$val = $assoc_args['redact'];
+			if ( is_bool( $val ) ) {
+				$redact = $val;
+			} elseif ( null === $val ) {
+				$redact = true;
+			} else {
+				$lower = strtolower( (string) $val );
+				$redact = ! in_array( $lower, array( '0', 'false', 'no', 'off' ), true );
+			}
+		}
+
+		if ( $redact ) {
+			foreach ( $profiles as $pi => $p ) {
+				// profile_data only present when caller fetched full rows; list path is flat.
+				if ( isset( $p['profile_data'] ) && is_array( $p['profile_data'] ) ) {
+					$profiles[ $pi ]['profile_data'] = Sanitizer::sanitize( $p['profile_data'] );
+				} elseif ( isset( $p['profile_data'] ) && is_string( $p['profile_data'] ) ) {
+					// Already JSON/gzpacked? Keep raw but sanitize via Storage get.
+					// We retrieved flat list, so skip.
+					unset( $p );
+				}
+
+				foreach ( array( 'note', 'tags', 'request_url' ) as $field ) {
+					if ( isset( $profiles[ $pi ][ $field ] ) ) {
+						$profiles[ $pi ][ $field ] = Sanitizer::sanitize( $profiles[ $pi ][ $field ] );
+					}
+				}
+			}
+		}
+
+		$format = Utils\get_flag_value( $assoc_args, 'format', 'table' );
+		$output_markdown = Utils\get_flag_value( $assoc_args, 'output-markdown', false );
+
+		$is_markdown = ( 'markdown' === $format ) || $output_markdown;
+
+		if ( $is_markdown ) {
+			$lines = array();
+			$lines[] = '# Scrutoscope Report';
+			$lines[] = '';
+			if ( $redact ) {
+				$lines[] = '> (redacted for GitHub issues — values removed)';
+				$lines[] = '';
+			}
+
+			$lines[] = '## Filters';
+			$lines[] = '';
+			if ( empty( $search_args ) ) {
+				$lines[] = '- none (all profiles)';
+			} else {
+				foreach ( $search_args as $k => $v ) {
+					if ( '' === $v || null === $v ) {
+						continue;
+					}
+					$lines[] = '- ' . $k . ': `' . esc_html( (string) $v ) . '`';
+				}
+			}
+			$lines[] = '';
+			$lines[] = '## Profiles';
+			$lines[] = '';
+			$lines[] = '| ID | Route | Duration | Role | Captured | Pinned |';
+			$lines[] = '|---:|-------|----------|------|----------|--------|';
+
+			foreach ( $profiles as $p ) {
+				$duration_ms = round( ( isset( $p['duration_ns'] ) ? $p['duration_ns'] : 0 ) / 1e6, 1 );
+				$route_disp = isset( $p['route_key'] ) && '' !== $p['route_key'] ? $p['route_key'] : ( isset( $p['route_class'] ) ? $p['route_class'] : '' );
+				// Escape pipes in route to keep markdown table valid.
+				$route_disp = str_replace( '|', '\\|', $route_disp );
+				$lines[] = sprintf(
+					'| %s | %s | %s ms | %s | %s | %s |',
+					isset( $p['id'] ) ? $p['id'] : '',
+					$route_disp,
+					$duration_ms,
+					isset( $p['user_role'] ) ? esc_html( $p['user_role'] ) : '',
+					isset( $p['captured_at'] ) ? esc_html( $p['captured_at'] ) : '',
+					! empty( $p['is_pinned'] ) ? 'yes' : ''
+				);
+			}
+
+			$lines[] = '';
+			$lines[] = '## Top Sources (per-profile, top 3 exclusive)';
+			$lines[] = '';
+
+			foreach ( $profiles as $p ) {
+				$profile_id = isset( $p['id'] ) ? $p['id'] : '?';
+				$lines[] = '### Profile #' . $profile_id;
+				$lines[] = '';
+
+				$data = isset( $p['profile_data'] ) && is_array( $p['profile_data'] ) ? $p['profile_data'] : null;
+
+				if ( $data && ! empty( $data['sources'] ) && is_array( $data['sources'] ) ) {
+					$sources = $data['sources'];
+					usort(
+						$sources,
+						function ( $a, $b ) {
+							$ea = isset( $a['exclusive_ns'] ) ? $a['exclusive_ns'] : 0;
+							$eb = isset( $b['exclusive_ns'] ) ? $b['exclusive_ns'] : 0;
+							if ( $ea === $eb ) {
+								return 0;
+							}
+							return ( $eb > $ea ) ? 1 : -1;
+						}
+					);
+
+					$top = array_slice( $sources, 0, 3 );
+					foreach ( $top as $src ) {
+						$name = isset( $src['name'] ) ? $src['name'] : ( isset( $src['slug'] ) ? $src['slug'] : 'unknown' );
+						$type = isset( $src['type'] ) ? $src['type'] : '';
+						$excl_ms = round( ( isset( $src['exclusive_ns'] ) ? $src['exclusive_ns'] : 0 ) / 1e6, 2 );
+						$lines[] = '- `' . esc_html( $name ) . '` (' . esc_html( $type ) . ') — ' . $excl_ms . ' ms exclusive';
+					}
+				} else {
+					// Flat list without profile_data — pull full detail if we can, lightweight.
+					if ( isset( $p['id'] ) ) {
+						$full = Storage::get_profile( (int) $p['id'] );
+						if ( $full && isset( $full['profile_data']['sources'] ) && is_array( $full['profile_data']['sources'] ) ) {
+							$srcs = $full['profile_data']['sources'];
+							usort(
+								$srcs,
+								function ( $a, $b ) {
+									$ea = isset( $a['exclusive_ns'] ) ? $a['exclusive_ns'] : 0;
+									$eb = isset( $b['exclusive_ns'] ) ? $b['exclusive_ns'] : 0;
+									if ( $ea === $eb ) {
+										return 0;
+									}
+									return ( $eb > $ea ) ? 1 : -1;
+								}
+							);
+							$top = array_slice( $srcs, 0, 3 );
+							foreach ( $top as $src ) {
+								$name = isset( $src['name'] ) ? $src['name'] : ( isset( $src['slug'] ) ? $src['slug'] : 'unknown' );
+								$type = isset( $src['type'] ) ? $src['type'] : '';
+								$excl_ms = round( ( isset( $src['exclusive_ns'] ) ? $src['exclusive_ns'] : 0 ) / 1e6, 2 );
+								$lines[] = '- `' . esc_html( $name ) . '` (' . esc_html( $type ) . ') — ' . $excl_ms . ' ms exclusive';
+							}
+						} else {
+							$lines[] = '- (no source breakdown — lightweight row)';
+						}
+					} else {
+						$lines[] = '- (no source breakdown)';
+					}
+				}
+				$lines[] = '';
+			}
+
+			if ( $redact ) {
+				$lines[] = '```json';
+				// Keep JSON small for issue paste — first profile only, truncated if many.
+				$sample = count( $profiles ) > 0 ? $profiles[0] : array();
+				if ( isset( $sample['profile_data'] ) ) {
+					// Strip large trace arrays for readability.
+					$t = $sample['profile_data'];
+					if ( isset( $t['trace'] ) ) {
+						unset( $t['trace'] );
+					}
+					if ( isset( $t['queries'] ) && count( $t['queries'] ) > 5 ) {
+						$t['queries'] = array_slice( $t['queries'], 0, 5 );
+					}
+					if ( isset( $t['http_calls'] ) && count( $t['http_calls'] ) > 5 ) {
+						$t['http_calls'] = array_slice( $t['http_calls'], 0, 5 );
+					}
+					$sample['profile_data'] = $t;
+				}
+				$lines[] = wp_json_encode( $sample, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES );
+				$lines[] = '```';
+				$lines[] = '';
+			}
+
+			WP_CLI::log( implode( "\n", $lines ) );
+			return;
+		}
+
+		if ( 'json' === $format ) {
+			WP_CLI::log( wp_json_encode( $profiles, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES ) );
+			return;
+		}
+
+		$rows = array();
+		foreach ( $profiles as $p ) {
+			$duration_ms = round( ( isset( $p['duration_ns'] ) ? $p['duration_ns'] : 0 ) / 1e6, 1 );
+			$rows[]      = array(
+				'ID'       => isset( $p['id'] ) ? $p['id'] : '',
+				'Route'    => isset( $p['route_key'] ) && '' !== $p['route_key'] ? $p['route_key'] : ( isset( $p['route_class'] ) ? $p['route_class'] : '' ),
+				'Method'   => isset( $p['request_method'] ) ? $p['request_method'] : '',
+				'Duration' => $duration_ms . ' ms',
+				'Role'     => isset( $p['user_role'] ) ? $p['user_role'] : '',
+				'Captured' => isset( $p['captured_at'] ) ? $p['captured_at'] : '',
+				'Pinned'   => ! empty( $p['is_pinned'] ) ? '📌' : '',
+			);
+		}
+
+		Utils\format_items( $format, $rows, array( 'ID', 'Route', 'Method', 'Duration', 'Role', 'Captured', 'Pinned' ) );
 	}
 
 	/**

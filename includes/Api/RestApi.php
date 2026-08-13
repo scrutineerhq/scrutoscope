@@ -124,6 +124,59 @@ class RestApi {
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
+					'route_class' => array(
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'user_role' => array(
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'role'      => array(
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'min_duration_ms' => array(
+						'default'           => '',
+						'validate_callback' => function ( $param ) {
+							return '' === $param || is_numeric( $param );
+						},
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'max_duration_ms' => array(
+						'default'           => '',
+						'validate_callback' => function ( $param ) {
+							return '' === $param || is_numeric( $param );
+						},
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'after'     => array(
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'before'    => array(
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'pinned'    => array(
+						'default'           => '',
+						'validate_callback' => function ( $param ) {
+							if ( '' === $param || null === $param ) {
+								return true;
+							}
+							$l = strtolower( (string) $param );
+							return in_array( $l, array( '1', '0', 'true', 'false', 'yes', 'no' ), true ) || is_bool( $param );
+						},
+						'sanitize_callback' => function ( $param ) {
+							if ( '' === $param || null === $param ) {
+								return '';
+							}
+							if ( is_bool( $param ) ) {
+								return $param ? '1' : '0';
+							}
+							return sanitize_text_field( (string) $param );
+						},
+					),
 					'tag'       => array(
 						'default'           => '',
 						'sanitize_callback' => 'sanitize_text_field',
@@ -131,14 +184,14 @@ class RestApi {
 					'date_from' => array(
 						'default'           => '',
 						'validate_callback' => function ( $param ) {
-							return '' === $param || (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $param );
+							return '' === $param || (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $param ) || (bool) preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $param );
 						},
 						'sanitize_callback' => 'sanitize_text_field',
 					),
 					'date_to'   => array(
 						'default'           => '',
 						'validate_callback' => function ( $param ) {
-							return '' === $param || (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $param );
+							return '' === $param || (bool) preg_match( '/^\d{4}-\d{2}-\d{2}$/', (string) $param ) || (bool) preg_match( '/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $param );
 						},
 						'sanitize_callback' => 'sanitize_text_field',
 					),
@@ -699,15 +752,42 @@ class RestApi {
 		$args = array_merge(
 			self::map_profiles_kind_filter( (string) $request->get_param( 'kind' ) ),
 			array(
-				'search'    => (string) $request->get_param( 'search' ),
-				'route_key' => (string) $request->get_param( 'route_key' ),
-				'tag'       => (string) $request->get_param( 'tag' ),
-				'date_from' => (string) $request->get_param( 'date_from' ),
-				'date_to'   => (string) $request->get_param( 'date_to' ),
-				'page'      => (int) $request->get_param( 'page' ),
-				'per_page'  => (int) $request->get_param( 'per_page' ),
+				'search'          => (string) $request->get_param( 'search' ),
+				'route_key'       => (string) $request->get_param( 'route_key' ),
+				'route_class'     => (string) $request->get_param( 'route_class' ),
+				'tag'             => (string) $request->get_param( 'tag' ),
+				'date_from'       => (string) $request->get_param( 'date_from' ),
+				'date_to'         => (string) $request->get_param( 'date_to' ),
+				'page'            => (int) $request->get_param( 'page' ),
+				'per_page'        => (int) $request->get_param( 'per_page' ),
+				'user_role'       => (string) ( $request->get_param( 'user_role' ) ? $request->get_param( 'user_role' ) : $request->get_param( 'role' ) ),
+				'role'            => (string) $request->get_param( 'role' ),
+				'min_duration_ms' => (string) $request->get_param( 'min_duration_ms' ),
+				'max_duration_ms' => (string) $request->get_param( 'max_duration_ms' ),
+				'after'           => (string) $request->get_param( 'after' ),
+				'before'          => (string) $request->get_param( 'before' ),
+				'pinned'          => (string) $request->get_param( 'pinned' ),
 			)
 		);
+
+		// Normalize pinned param to boolean true/false for storage layer if present.
+		if ( '' !== $args['pinned'] ) {
+			$lv = strtolower( $args['pinned'] );
+			if ( in_array( $lv, array( '1', 'true', 'yes' ), true ) ) {
+				$args['pinned'] = true;
+			} elseif ( in_array( $lv, array( '0', 'false', 'no' ), true ) ) {
+				$args['pinned'] = false;
+			}
+		} else {
+			unset( $args['pinned'] );
+		}
+
+		// Drop empty aliases to keep Storage layer clean.
+		foreach ( array( 'route_class', 'user_role', 'role', 'min_duration_ms', 'max_duration_ms', 'after', 'before' ) as $k ) {
+			if ( isset( $args[ $k ] ) && '' === $args[ $k ] ) {
+				unset( $args[ $k ] );
+			}
+		}
 
 		$result = Storage::search_profiles( $args );
 

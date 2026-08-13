@@ -127,3 +127,37 @@ An opt-in capture mode that records source/attribution totals but skips the time
 
 ## D49: Public API contract for external integrations (unreleased)
 Minn Admin v0.22.0 (Austin Ginder) shipped a deep integration: profile lists, detail views via our REST API, a status card reading our options, cron inventory via `Diagnostics\Cron::collect()`, and on-demand cron profiling via `Profiler::profile_cron_hook()` gated on `method_exists`. That makes our internal names a de facto public contract. Locked: the surface listed in INVARIANTS.md → Public API Surface is stable; changes require a deprecation cycle, and every contract point carries an inline "Public API" docblock note so future agents see it at the edit site. Because Minn had to read the profiles table directly to list individual captures (our REST only grouped by route), we added `GET /scrutoscope/v1/profiles` so integrators get a supported list path and direct table reads can go away.
+
+## D50: Support Pack CLI report with robust filters (1.6)
+`wp scrutoscope report --redact` renders markdown for GitHub issues. Must accept `route/route-class, role=logged-in, min/max duration_ms, after/before (date_from/to), limit, pinned, search, tag`. REST mirrors `?route_class=woocommerce-cart&min_duration_ms=400&user_role=logged-in&per_page=5`. Document one-liners in readme.txt and WP-CLI --help JDBC ISC. ZIP bundle CUT — profile JSON already includes env_health, diagnostics is separate opt-in; users can loop + zip themselves. Rationale: panel robust filters requirement + support workflow host hard pip.
+
+## D51: HTTP red-list definition (1.6)
+Timeout / 5xx badge + retry storm = 3x same host+path in one profile OR 2+ failures to same host. Host-only url reduction (scheme+host) remains per D46. Rationale: distinguishes transient blip from storm without noisy heuristic.
+
+## D52: AI token pill — tokens vs dollars (1.6)
+Displays tokens = actual prompt/completion if provider returns usage, else est chars/4. $ only when high-confidence direct OpenAI/Anthropic + known model pricing; OpenRouter and unknown models = tokens only. Mirco Mirco² story, 2nd via thinking partner. Rationale: avoid variable pricing misinformation while keeping magic moment.
+
+## D53: Action Scheduler health read-only (1.6)
+Read-only queue health: pending/in-progress/failed counts, oldest pending age, slowest recent action from `wp_actionscheduler_actions`. AS is Woo's job queue — custom tables + async runner via WP-Cron `action_scheduler_run_queue` + non-blocking HTTP loop + WP-CLI. Manifests as slow checkout / stuck renewals / webhook delays / failed orders. No remediation. Rationale: panel promvoted MUST/SHOULD 1.6, woocommerce-cart route filter + role = logged-in makes it actionable.
+
+## D54: Playground Blueprint with heavy caveats (1.7)
+Playground export = functional replica only, timings will differ. Blueprint = wpVersion + active_plugins slug list + Scrutoscope active. No content/users/keys. UX must call out what is missing when present: drop-ins (object-cache.php, advanced-cache.php), mu-plugins, non-wp.org plugins (GitHub/private/commercial), GH updaters, Bedrock/composer paths. WASM/PHP ext caveat + scale not reproduced + setup may need keys noted. Rationale: panel SHOULD 1.7 with heavy caveats per user "call out what is missing though if there are drop ins or muplugins missing or GitHub plugins etc."
+
+## D55: Frontend RUM bridge opt-in checkbox poll-only (1.7)
+Frontend LCP/INP beacon = core scope not adjacent product, opt-in checkbox default off in Experiments/Settings, only active during actual poll (not every page load). Light async `performance.getEntriesByType('largest-contentful-paint')` tethered to profile ID as `profile_data.rum`. Local-only, no external POST, no schema bloat — 2 extra fields. Same pattern as query profiling toggle and early-boot toggle (D44/D45). Rationale: great signal, local-first, user controls cost.
+
+## D56: Auto-pins deterministic (1.8)
+Manual deep annotation CUT — low wide usage, 19% of users, 9.8% of proving use case by belief. Auto-pin SHOULD 1.8 — in-profile top 3 exclusive + latest 5 per route-class + highest 30d gated on pinned baseline only (avoid reintroducing Type 35d noise — require pinned baseline or high-sample) + new plugin detected (active_plugins diff vs last profile same route) + plugin version bump + WP core version bump + drop-in/mu change + env_health change. Deterministic, read from existing active_plugins/versions/diagnostics, stored type=auto in profile_data.pins. Rationale: fills 1.8 so 1.9 not empty, regression ghost without noisy timing heuristic — metadata change correlates causation.
+
+## D57: Module graph + Interactivity store cost early mover (1.9)
+Import Map `modules → dependents` visual + Script Modules inventory extension + `watch()` cost per block in iframed editor. Lab flip lab.scrutoscope.dev between 7.0.2 and 7.1 Beta 3 by swapping nginx webroots — no redeploy. Press story, zero PII. No bus factor increase. No 2.0 anchoring — stays in 1.x until 1.9 retros crossed per WP versioning 1.9→2.0. Rationale: panel 10 A, lab can change WP versions / swap directories per user.
+
+## D58: No Pro tier — free fully-featured benevolent gift (Constitution #6)
+Scrutoscope is free and fully featured and a benevolent gift, no Pro/premium/upsell gates, no paid tiers. All v1.6-1.9 MUSTs/SHOULDs included. Constitution No monetization locks this — reversals require explicit discussion. Rationale: panel Adjacent Spaces best fit Hosting Toolkit → CI Action → Woo Pack, but user aligned "No CI good instinct but feels overkill AS for woo is included No Pro required. Scrutoscope is free."
+
+## D59: Versioning — WP style 1.6, 1.7, 1.8, 1.9, then 2.0 (1.6)
+Scrutoscope follows WordPress versioning: sequence 1.6, 1.7, 1.8, 1.9, then 1.9m 2.0. No 1.10. No anchoring on 2.0 until 1.9 filled and real major required. 1.9 empty is a planning smell — fill 1.9 before talking 2.0. Rationale: user correction "Wordpress versioning. 2.0 comes after 1.9" + "Why 1.9 is empty? You're anchored HARD on 2.0 and need to give that up."
+
+## D60: Explicit CUTs — full options editor / transient auto-cleaner / DB optimizer / SaaS regression / CI (1.6)
+Full options editor / transient auto-cleaner / DB optimizer UI CUT — Riley veto site underperformance, "don't become NHR", stay "show cost don't mutate" (Constitution #1). SaaS regression service requiring uploads CUT — violates local-first + no silent collection (Constitution #2/3). CI Action CUT — overkill, good instinct but project is CLI + REST local baseline, no server required. Rationale: panel CUTs affirmed per user "Agree on cuts" + RUM CI remaining after curation.
+

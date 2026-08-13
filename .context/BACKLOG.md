@@ -2,34 +2,62 @@
 
 > Known work items, grouped by milestone. Not a task tracker — a durable reference for what's in scope.
 
-## Completed Milestones
+## Completed Milestones (through v1.5.0 Aug 5, 2026)
 
-- **M1 — Core Instrumentation Engine** ✅ Instrumentor, CallStack, Attribution, Profiler, Storage, Session, dashboard, AJAX, admin bar, route fingerprinting, background profiling, by-reference callback detection.
-- **M2 — Deep Mode, Diagnostics, and Timeline** ✅ Timeline visualization, lifecycle phase markers, query profiling, memory observations, enqueued assets, cron inventory, trace explorer, HTTP call lollipops, compare view, pin/annotate/prune.
-- **M2.5 — AI Agent API & Secure Sharing** ✅ REST API (6 endpoints), diagnostics collector, hard sanitization, `/v1/prompt`, Application Passwords, "Send to Agent", zero-knowledge relay (AES-256-GCM, R2, capability URLs), "Send to Support", expiry options, passphrase protection, gzip compression, viewer SPA with file upload drop zone.
-- **M3 — Compare Workflow + Regression Detection** ✅ _Shipped this cycle._ Comparison picker + inline compare; the statistical classifier (`Report::classify_change()` — a 3-threshold verdict, **detection not enforcement**, see D43), route-fingerprint matching (`route_fingerprint()` / `match_samples()` / `compare_route()`), `GET /v1/regression` + the dashboard AJAX, and the route-detail **verdict banner**. The two-profile compare view stays at "Difference observed" (a single comparison); only the multi-sample classifier asserts the stronger verdict.
+- **M1 — Core Instrumentation Engine** ✅
+- **M2 — Deep Mode, Diagnostics, and Timeline** ✅
+- **M2.5 — AI Agent API & Secure Sharing** ✅ REST 7 endpoints, diagnostics, relay
+- **M3 — Compare Workflow + Regression Detection** ✅ detection not gate (D43), 3-threshold verdict
+- **M3.5 — Long-term stats aggregate** ✅ Capture + cross-deploy windows shipped; retention/trends deferred
+- **M4 — Report Sharing** ✅ Absorbed into M2.5
+- **M5 — WP-CLI** ✅ list/show/delete/export/clear/status/mu-plugin
+- **M5.5 — Data Lifecycle & Share Management** ✅ TTL + cap + pinned/shared exempt
+- **M5.6 — Cron Profiling** ✅ per-hook cost column, opt-in capture
+- **M5.7 — Core-developer attribution** ✅ subsystem + boot + dev signals
+- **M6 — v1.5.0 wp.org launch** ✅ Env health pill, AI provider detection, Script Modules inventory (+ count), Abilities timing, lean aggs, 25ms cache bailed detection, INVARIANTS doc, CODE_OF_CONDUCT, SECURE.md, a11y fixes
 
-## M3.5 — Long-term stats aggregate
+## M7 — v1.6 NEXT (Panel MUSTs) — 4 keep / 2 cut
 
-Regression detection reads stored profiles, which roll off at the 7-day TTL — so the raw path can only compare **inside** that window. The aggregate decouples the signal from the samples (tiny mergeable histograms survive after the raw profiles expire).
+Based on Aug 9-10 panel review `your_files/scrutoscope-panel-review-2026-08-09/` + GOAL `goal_522f0ae29d02`
 
-- [x] **Capture** — `RouteStats` mergeable duration histogram + a `scrutoscope_route_stats` (fingerprint, day) table; recorded on save (best-effort); `wp scrutoscope rebuild-stats` backfill. Pure aggregate (output-boundary clean), persists past the profile TTL.
-- [x] **Classifier reads windows** — `classify_histograms()` + `Regression::for_route()` read merged aggregate windows (recent vs an older baseline), falling back to raw when history is thin, so the verdict works **across deploys**, not just within 7 days. Quantiles come from the merged histogram; thresholds/direction unchanged.
-- [ ] **Aggregate retention** — keep daily buckets for months (a few MB/year); prune very old.
-- [ ] **Trends** — long-term sparklines from the aggregate after profiles expire (folds in the M5.6 trend items).
-- **M4 — Report Sharing** ✅ Absorbed into M2.5. Share data enrichment, viewer tabs (HTTP Calls, Autoloaded Options, Enqueued Assets), timeline segment tooltips, viewer branding.
-- **M5 — WP-CLI** ✅ 7 subcommands: list, show, delete, export, clear, status, mu-plugin.
-- **M5.5 — Data Lifecycle & Share Management** ✅ Shared reports ledger (save/get/delete/revoke), profile TTL (7d default, configurable), pinned + shared exempt from cleanup, TTL badges in History tab.
-- **UX Panel** ✅ 18/18 findings implemented.
+### Must ship
+- [ ] **#2 Attribution deepening**: object-cache sampler (closest-hit + top-5 %/exact objects via probabilistically hashed opaque trace) + options write-trace (who set that 2MB autoload) via if-opt-in logging backtrace hash + write counts on `update_option`. Read-only. Must not violate D42/D48 fixed costs.
+- [ ] **#3 HTTP red-list + AI $ pill**: timed-out / threw 5xx badge, retry storm = 3x same host+path in one profile OR 2+ failures to same host. Token pill = actual prompt/completion if available else est chars/4. $ only high-confidence direct OpenAI/Anthropic + known model, OpenRouter = tokens only. 25ms cache probe bound remains.
+- [ ] **#4 Support Pack CLI**: `wp scrutoscope report --redact` markdown for GitHub issues, robust filters — route/route-class, role=logged-in, min/max duration_ms, after/before (date_from/to), limit, pinned, search, tag. REST mirrors `?route_class=woocommerce-cart&min_duration_ms=400&user_role=logged-in&per_page=5`. Docs: one-liners in readme.txt Stable Tag section + WP-CLI --help. ZIP CUT — JSON already has env_health.
+- [ ] **#3b Action Scheduler health**: promoted MUST 1.6 — read-only queue health pending/in-progress/failed counts, oldest pending age, slowest recent action from `wp_actionscheduler_actions`. AS = Woo's job queue (not same as WP-Cron), uses custom tables + async runner via WP-Cron `action_scheduler_run_queue` + `wp_remote_post` non-blocking loopback + WP-CLI. Manifests as slow checkout / stuck renewals / webhook delays.
 
-## M5.6 — Cron Profiling Integration ✅ Shipped in 1.2.0 (opt-in)
+### Killed in 1.6
+- [x] **#1 Regression diff heuristic**: noisy, low confidence on shared host, low usage surface — pin+compare / CLI / API already covers manual baseline. D43 verdict + aggregated RouteStats is enough.
+- [x] **#5 What-if cost simulator**: already have sources breakdown via API/REST, agencies can assemble. Blame-engine risk e.g. disabling Wordfence without understanding WAF tradeoffs. Leave interpretation to agency / AI agent.
 
-Connect the cron inventory to actual profiler data, surfaced in the cron view.
+## M8 — v1.7 SHOULD
 
-- [x] **Opt-in capture** — Settings → "Profile Cron Jobs" lifts the WP-Cron sampling exclusion (cron is normally skipped). Cron hook names are snapshotted at request start, since single events vanish from the cron array once they fire.
-- [x] **Per-hook cost column** — exclusive time per hook from profiled cron runs, with the worst (peak) run flagged. Stored in a bounded `scrutoscope_cron_hook_costs` option (last/max/runs per hook, capped at 50).
-- [ ] Click-through to per-hook profile history (deferred)
-- [ ] Trend line per hook + statistical spike detection (deferred)
+- [ ] **#9 Playground Blueprint**: functional replica only, heavy caveats UX. Calls out missing drop-ins (object-cache.php, advanced-cache.php), mu-plugins, non-wp.org plugins (GitHub/private/commercial). No auto-filter — user decides. WASM/PHP-ext same-arch goal, scale not reproduced, setup may need keys. Blueprint = wpVersion + active_plugins slug list + Scrutoscope active. No content/users/keys. UX must let user review before export.
+- [ ] **#4b Frontend RUM bridge**: core scope not adjacent product, opt-in checkbox default off in Experiments/Settings, only active during actual poll (not every page load). Light async `performance.getEntriesByType('largest-contentful-paint')` + INP tethered to profile ID as profile_data.rum. Local-only, no external POST, no schema bloat — 2 extra fields. Same pattern as query profiling toggle.
+
+## M9 — v1.8 SHOULD
+
+- [ ] **#26 Auto-pins**: manual CUT — deep annotation responsibility = low wide usage. Auto-pin COULD/SHOULD 1.8 — in-profile top 3 exclusive sources, latest 5 per route per route-class, highest 30d gated on pinned baseline only (avoid reintroducing #1 noise — require pinned baseline or high-sample), new plugin detected (active_plugins diff vs last profile same route), plugin version bump, WP core version bump, drop-in/mu change, env_health change. Deterministic stored type=auto in profile_data.pins. Topic: transient read to attribute but persists aggregate only, local-first share links more useful without heavy UX.
+
+## M10 — v1.9 SHOULD early mover for WP 7.1
+
+- [ ] **#19+5 Module graph + Interactivity store cost**: lab flip lab.scrutoscope.dev between 7.0.2 and 7.1 Beta 3 by swapping nginx webroots — no redeploy. Import-map `modules → dependents` visual, Script Modules inventory extension, `watch()` cost per block in iframed editor. Early mover if 7.1 final lands Aug 19ish — press story, zero PII. No bus factor increase. Zero 2.0 anchoring — stays in 1.x until major actually required per WP versioning 1.9→2.0.
+
+## Explicit CUTs (do not build — revisit only with explicit discussion)
+
+- Full options editor / transient auto-cleaner / DB optimizer UI — Riley veto write-risk / "don't become NHR", stay "show cost don't mutate" (Constitution #1). Read-only heavy autoloaded options list already covers 80% (Mirco 1MB story).
+- SaaS regression service requiring uploads — violates local-first + no silent collection (Constitution #2/3)
+- Subtractive benchmarking — anchors on 2.0, speculative
+- Action-based AI suggestions / time-lost UI — D1 read-only violation
+- CI enforcement action — overkill, good instinct but project is CLI + REST local baseline, no server required
+- No Pro tier — D6 No monetization, Constitution free fully-featured benevolent gift
+- Plugin download popup mutator for Minn — #6 on CONSTITUTION.md (API), not intentional submission
+
+## Interesting not prioritized
+
+- Hosting Support Toolkit — read-only helper mu-plugin variant, delta unclear across hosts/support systems variety, not a big win over existing REST history + env pill
+- Transient bloat detector full — already 80% via heavy autoloaded options list + diagnostics, no delete action
+- DB read-only deep dive — stays shallow per D41 deliberate output boundary
 
 ## M6 — Polish and wp.org Submission
 
@@ -47,39 +75,21 @@ Connect the cron inventory to actual profiler data, surfaced in the cron view.
 ### i18n
 - [x] Generate `.pot` file + `languages/` directory
 - [x] Set up `wp_set_script_translations()` loading; dashboard reads `scrutoscopeAdmin.i18n.*`
-- [x] **JS dashboard strings wrapped for translation** — all user-facing JS strings now go through `wp.i18n` `__()`/`sprintf()` (swept incrementally during the timeline/dashboard work; the last block, the Query Profiling details panel, wrapped in the 1.1.0 release prep). Verified: 0 unwrapped inline UI strings remain.
+- [x] JS dashboard strings wrapped for translation
 - [x] PHP strings wrapped in `__()` / `esc_html__()`.
-- [x] `.pot` regenerated (510 msgids, no warnings). JS translation JSON is left to WordPress.org language packs post-release (the standard path) rather than shipping generated `-js.json` files.
+- [x] `.pot` regenerated.
 
 ### a11y
-- [x] Escape key closes settings (verified — already works)
+- [x] Escape key closes settings
 - [x] Keyboard reachability audit
-- [x] Full ARIA tab pattern with arrow-key navigation (top + detail tabs)
-- [x] Focus management on view changes + screen-reader announcements (`aria-live`)
-- [~] "Focus trap in settings modal" — settings is a view, not a modal; focus is moved into it on open. Trap N/A.
+- [x] Full ARIA tab pattern with arrow-key navigation
+- [x] Focus management + screen-reader announcements
+- [x] Security audit
 
-### Visual polish
-- [ ] Tab active-state consistency (blue underline vs dark border)
+## Core-developer troubleshooting — mostly shipped
 
-### Code / infra
-- [x] Relay viewer Content-Security-Policy header (nonce-based CSP via `withSecurityHeaders`)
-- [x] wp.org plugin readme (`readme.txt` present — header/description/FAQ/changelog/screenshots)
-- [x] Security audit — authz/CSRF, injection, data-exposure, instrumentation (5 fixes, incl. the XML-RPC app-password bypass)
-- [x] **Submission-readiness review addressed** (`.context/reviews/submission-readiness-review.md`) — early-boot MU plugin made opt-in (Settings toggle + dismissable banner + CLI); `SAVEQUERIES`/query profiling defaulted off; External Services disclosure + readme accuracy; agent prompt + manifest docs aligned with host-only HTTP; `unlink()` → `wp_delete_file()`. Shipped as 1.1.0.
-- [ ] Screenshot preparation (delegated — capture against fresh traffic on the 1.2.0 UI)
-- [ ] Manual keyboard / screen-reader QA pass (axe-core clean across all views; best-effort)
-- [ ] wp.org submission (after the above + beta QA; flip beta → final `v1.2.0` tag)
+- [x] Subsystem attribution
+- [x] Boot-sequence breakdown
+- [x] Dev-signal surfacing
+- [x] i18n JIT visibility
 
-> **Remaining before submission:** refreshed screenshots + a manual keyboard/SR pass, then beta QA. Released as betas `v1.1.0-beta.1` (trust/readiness) and `v1.2.0-beta.1` (lightweight capture mode + cron profiling).
-
-## Core-developer troubleshooting — mostly shipped in 1.1.0
-
-Serve people troubleshooting **WordPress core itself** (not plugins) by breaking open the single "core" attribution bucket. **Hard constraint:** every item obeys the Constitution's output boundary — *aggregates only, never contents.* Object-cache inspection is explicitly out (D42).
-
-- [x] **Subsystem attribution (foundation).** ✅ 1.1.0. Maps a core callback's file to a subsystem (`class-wp-query.php` → Query, `option.php` → Options, `l10n.php` → i18n, `block-*.php` → Blocks, `rest-api/*` → REST), so "core 180ms" becomes a per-subsystem breakdown (Sources tab + relay).
-- [x] **Boot-sequence breakdown.** ✅ 1.1.0. Splits pre-plugin `bootstrap_ns` into must-use vs. active-plugin loading (the early mu-plugin captures `muplugins_loaded`). Honest about what's hookable.
-- [x] **Dev-signal surfacing.** ✅ 1.1.0. Hooks `deprecated_*` / `_doing_it_wrong()` and attaches the triggering source (aggregate count + source, never values).
-- [x] **i18n JIT visibility.** ✅ 1.1.0. Surfaces `_load_textdomain_just_in_time` loads with the lifecycle hook that triggered each.
-- [ ] **Cross-build comparison.** *Skipped (per product call).* Compare the same route across WP builds / PHP versions. **Design note for later:** build/version is a *comparison axis*, NOT a fingerprint dimension — folding it into the match key would stop trunk and 6.7 profiles from matching.
-
-Deliberately **excluded**: object-cache instrumentation (D42), any query-value/content inspection (D41).

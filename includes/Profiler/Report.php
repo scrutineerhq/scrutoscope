@@ -145,19 +145,85 @@ class Report {
 
 		$unattributed_ns = max( 0, $duration_ns - $total_excl_ns );
 
-		// HTTP call summary.
+		// HTTP call summary + AI token pill (MUST #3) + red-list (MUST #3).
 		$http_calls    = isset( $request_metadata['http_calls'] ) ? $request_metadata['http_calls'] : array();
 		$http_total_ms = 0;
 		$ai_total_ms   = 0;
 		$ai_call_count = 0;
+		$ai_total_tokens = 0;
+		$ai_estimated_tokens = 0;
+		$ai_total_cost = 0;
+		$ai_has_cost = false;
+		$ai_providers = array();
 		foreach ( $http_calls as $hc ) {
 			$dur            = isset( $hc['duration_ms'] ) ? (float) $hc['duration_ms'] : 0;
 			$http_total_ms += $dur;
 			if ( ! empty( $hc['provider'] ) ) {
 				$ai_total_ms += $dur;
 				++$ai_call_count;
+				$prov = $hc['provider'];
+				if(is_array($prov)) $prov = isset($prov['provider'])?$prov['provider']:'ai';
+				if(!in_array($prov,$ai_providers,true)) $ai_providers[]=$prov;
+				if(isset($hc['total_tokens'])){
+					$ai_total_tokens += (int)$hc['total_tokens'];
+				} elseif(isset($hc['prompt_tokens']) && isset($hc['completion_tokens'])){
+					$ai_total_tokens += (int)$hc['prompt_tokens'] + (int)$hc['completion_tokens'];
+				}
+				if(!empty($hc['estimated']) && isset($hc['total_tokens'])){
+					$ai_estimated_tokens += (int)$hc['total_tokens'];
+				}
+				if(isset($hc['cost']) && null!==$hc['cost']){
+					$ai_total_cost += (float)$hc['cost'];
+					$ai_has_cost = true;
+				}
 			}
 		}
+		// HTTP red-list detection (retry storm / failures).
+		$http_red_list = array('is_red_list'=>false,'retry_groups'=>array(),'failure_groups'=>array());
+		try {
+			if ( class_exists( '\\Scrutoscope\\Util\\HttpRedList' ) ) {
+				$http_red_list = \Scrutoscope\Util\HttpRedList::detect( $http_calls );
+			}
+		} catch ( \Throwable $e ) { unset($e); }
+
+		// Cache deepening + option write-trace summaries (MUST #2).
+		$cache_calls   = isset( $request_metadata['cache_calls'] ) ? $request_metadata['cache_calls'] : array();
+		$option_writes = isset( $request_metadata['option_writes'] ) ? $request_metadata['option_writes'] : array();
+		$cache_get_count  = 0;
+		$cache_hit_count  = 0;
+		$cache_miss_count = 0;
+		$miss_bucket      = array();
+		foreach ( $cache_calls as $cc ) {
+			if ( ! is_array( $cc ) ) {
+				continue;
+			}
+			if ( ( isset( $cc['op'] ) && 'get' === $cc['op'] ) || ( ! isset( $cc['op'] ) && array_key_exists( 'hit', $cc ) ) ) {
+				++$cache_get_count;
+				if ( ! empty( $cc['hit'] ) ) {
+					++$cache_hit_count;
+				} else {
+					++$cache_miss_count;
+					$k = ( isset( $cc['key'] ) ? $cc['key'] : '' ) . '|' . ( isset( $cc['group'] ) ? $cc['group'] : 'default' );
+					if ( ! isset( $miss_bucket[ $k ] ) ) {
+						$miss_bucket[ $k ] = array(
+							'key'   => isset( $cc['key'] ) ? $cc['key'] : '',
+							'group' => isset( $cc['group'] ) ? $cc['group'] : 'default',
+							'count' => 0,
+						);
+					}
+					++$miss_bucket[ $k ]['count'];
+				}
+			}
+		}
+		// Top 5 misses sorted desc.
+		$cache_top_misses = array_values( $miss_bucket );
+		usort(
+			$cache_top_misses,
+			function ( $a, $b ) {
+				return $b['count'] <=> $a['count'];
+			}
+		);
+		$cache_top_misses = array_slice( $cache_top_misses, 0, 5 );
 
 		// Ability calls summary (WP 6.9+ Abilities API).
 		$ability_calls    = isset( $request_metadata['ability_calls'] ) ? $request_metadata['ability_calls'] : array();
@@ -189,6 +255,17 @@ class Report {
 				'http_total_ms'      => round( $http_total_ms, 2 ),
 				'ai_call_count'      => $ai_call_count,
 				'ai_total_ms'        => round( $ai_total_ms, 2 ),
+				'ai_total_tokens'    => $ai_total_tokens,
+				'ai_estimated_tokens'=> $ai_estimated_tokens,
+				'ai_total_cost'      => $ai_has_cost ? round($ai_total_cost,6) : null,
+				'ai_providers'       => $ai_providers,
+				'http_red_list'      => $http_red_list,
+				'cache_get_count'    => $cache_get_count,
+				'cache_hit_count'    => $cache_hit_count,
+				'cache_miss_count'   => $cache_miss_count,
+				'cache_hit_rate'     => $cache_get_count > 0 ? round( $cache_hit_count / $cache_get_count * 100, 1 ) : null,
+				'cache_top_misses'   => isset( $cache_top_misses ) ? $cache_top_misses : array(),
+				'option_write_count' => is_array( $option_writes ) ? count( $option_writes ) : 0,
 				'ability_call_count' => count( $ability_calls ),
 				'ability_total_ms'   => round( $ability_total_ms, 2 ),
 				'memory_peak'        => memory_get_peak_usage(),
@@ -228,6 +305,9 @@ class Report {
 			'enqueued_assets'    => isset( $request_metadata['enqueued_assets'] ) ? $request_metadata['enqueued_assets'] : array(),
 			'script_modules'     => isset( $request_metadata['script_modules'] ) ? $request_metadata['script_modules'] : array(),
 			'env_health'         => isset( $request_metadata['env_health'] ) ? $request_metadata['env_health'] : array(),
+			'cache_calls'        => isset( $request_metadata['cache_calls'] ) ? $request_metadata['cache_calls'] : array(),
+			'option_writes'      => isset( $request_metadata['option_writes'] ) ? $request_metadata['option_writes'] : array(),
+			'http_red_list'      => isset($http_red_list) ? $http_red_list : array(),
 			'timeline'           => $lightweight ? array() : self::build_timeline( $raw_timings, $duration_ns ),
 			'cron_hooks'         => self::build_cron_hook_segments( $raw_timings, $request_metadata ),
 		);

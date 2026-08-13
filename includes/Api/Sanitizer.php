@@ -140,7 +140,16 @@ class Sanitizer {
 						}
 					}
 					$clean[ $key ] = self::reduce_http_call_urls( $sanitized );
-				} elseif ( 'ability_calls' === $key && is_array( $value ) ) {
+				} elseif ( 'http_red_list' === $key && is_array( $value ) ) {
+				$clean[ $key ] = self::sanitize_red_list( self::sanitize( $value ) );
+			} elseif ( 'cache_calls' === $key || 'option_writes' === $key ) {
+				// MUST #2 v1.6: cache hit/miss attribution + option write-trace.
+				// Keys are operation + caller + attribution only — no values per
+				// Constitution hard never-collect (file contents / option values).
+				// Preserve structure but run through generic sanitizer to strip
+				// filesystem paths that may appear in caller/backtrace fields.
+				$clean[ $key ] = self::sanitize( $value );
+			} elseif ( 'ability_calls' === $key && is_array( $value ) ) {
 					// Ability names are controlled vocab — don't scrub.
 					$clean[ $key ] = $value;
 				} else {
@@ -175,8 +184,49 @@ class Sanitizer {
 			if ( is_array( $call ) && isset( $call['url'] ) && is_string( $call['url'] ) ) {
 				$calls[ $i ]['url'] = Storage::strip_url_to_host( $call['url'] );
 			}
+			// MUST #2/#3 v1.6: drop internal host/path helpers — url (host-only) is the output.
+			foreach ( array( 'url_host', 'url_path', 'host', 'path' ) as $k ) {
+				if ( isset( $calls[ $i ][ $k ] ) ) {
+					unset( $calls[ $i ][ $k ] );
+				}
+			}
 		}
 		return $calls;
+	}
+
+	/**
+	 * Sanitize http_red_list for output — strip secret path data.
+	 *
+	 * retry_groups/failure_groups may contain 'path' and nested calls with url.
+	 * Host-only url reduction remains per D46; path replaced with [redacted-path]
+	 * placeholder to indicate grouping used path without leaking secret tokens
+	 * (e.g. Slack webhook /services/T...).
+	 *
+	 * @param array $red_list Red-list array.
+	 * @return array
+	 */
+	private static function sanitize_red_list( $red_list ) {
+		if ( ! is_array( $red_list ) ) {
+			return $red_list;
+		}
+		if ( ! empty( $red_list['retry_groups'] ) && is_array( $red_list['retry_groups'] ) ) {
+			foreach ( $red_list['retry_groups'] as $ri => $rg ) {
+				if ( isset( $red_list['retry_groups'][ $ri ]['path'] ) ) {
+					$red_list['retry_groups'][ $ri ]['path'] = '[redacted-path]';
+				}
+				if ( ! empty( $rg['calls'] ) && is_array( $rg['calls'] ) ) {
+					$red_list['retry_groups'][ $ri ]['calls'] = self::reduce_http_call_urls( $rg['calls'] );
+				}
+			}
+		}
+		if ( ! empty( $red_list['failure_groups'] ) && is_array( $red_list['failure_groups'] ) ) {
+			foreach ( $red_list['failure_groups'] as $fi => $fg ) {
+				if ( ! empty( $fg['calls'] ) && is_array( $fg['calls'] ) ) {
+					$red_list['failure_groups'][ $fi ]['calls'] = self::reduce_http_call_urls( $fg['calls'] );
+				}
+			}
+		}
+		return $red_list;
 	}
 
 	/**
