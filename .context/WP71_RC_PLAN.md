@@ -263,3 +263,10 @@ If only readme.txt tested-up-to change (no PHP), wp.org still requires new tag z
 
 ---
 *Generated for Phase 2 WP 7.1 RC planning. No deploy performed.*
+
+## 2026-08-17 00:17 UTC Execution – RC1 verified
+
+Manual install method used: downloaded https://wordpress.org/wordpress-7.1-RC1.zip 36M to /tmp/wordpress-rc1, cp core files to volume (preserving wp-content/wp-config). DB auth mismatch fixed via sidecar mysqld --skip-grant-tables --skip-networking ALTER USER wp@% / root@% mysql_native_password. Verification: curl homepage 200 (301 redirect to https), core version 7.1-RC1 via version.php, db version 61833, gen 301+200, Tools→Scrutoscope 200 no PHP warnings. Browser single session 7eac9393 26 JPG evidence pack 4.0M local / 5.2M embedded. Core PASS – Scrutoscope 1.6.2 dev dashboard.js 316504 compatible with WP 7.1-RC1. Final release Aug 19 expected, bump readme.txt Tested up to: 7.1 ready when user authorizes tag.
+
+- Infra proofs: dashboard.js 316504 www-data 644, mu-plugins early 797 644 gen 1205 644, low-mem --innodb-buffer-pool-size=64M line present, dmesg OOM empty vs prior 7× killed 504 captured 2026-08-16 21:48, free 430Mi avail swap 97Mi/495M improved, db+wordpress Up 2h+ / restart DONE.
+

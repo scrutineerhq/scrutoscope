@@ -1814,13 +1814,78 @@
 /* ----- Options tab warnings ----- */
 
 .scrutoscope-options-warning {
-	color: #d63638;
+	color: #8a1215;
+	background: #fcf0f1;
+	border: 1px solid #f1a2a2;
+	border-radius: 3px;
+	padding: 2px 6px;
 	font-weight: 600;
 }
 
 .scrutoscope-options-caution {
-	color: #dba617;
-	font-weight: 500;
+	color: #795600;
+	background: #fef8ee;
+	border: 1px solid #f0c36d;
+	border-radius: 3px;
+	padding: 2px 6px;
+	font-weight: 600;
+}
+
+.scrutoscope-http-error {
+	background: #fcf0f1 !important;
+}
+
+.scrutoscope-http-error td {
+	color: #8a1215;
+	font-weight: 600;
+}
+
+.scrutoscope-http-warning {
+	background: #fef8ee !important;
+}
+
+.scrutoscope-http-warning td {
+	color: #795600;
+}
+
+.scrutoscope-status-500 {
+	color: #d63638;
+	font-weight: 700;
+}
+
+.scrutoscope-status-4xx {
+	color: #d63638;
+	font-weight: 600;
+}
+
+.scrutoscope-slow-query.scrutoscope-http-error {
+	background: #f8d7da !important;
+}
+
+.scrutoscope-cache-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+}
+
+.scrutoscope-must-pills {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 10px 0;
+	align-items: center;
+}
+
+.scrutoscope-redlist-badge {
+	background: #fde8e8;
+	color: #8a1f11;
+	border: 1px solid #f1a2a2;
+}
+
+.scrutoscope-ai-tokens-badge {
+	background: #f3e8ff;
+	color: #6b21a8;
+	border: 1px solid #d8b4fe;
 }
 
 .scrutoscope-options-info {

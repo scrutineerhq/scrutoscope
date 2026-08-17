@@ -2,8 +2,8 @@
 Contributors: kurtpayne
 Tags: performance, profiler, debug, speed, slow
 Requires at least: 7.0
-Tested up to: 7.0.4
-Stable tag: 1.6.1
+Tested up to: 7.1
+Stable tag: 1.6.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -117,6 +117,15 @@ It is never contacted during normal profiling, page loads, or background capture
 **Data retention:** a shared report expires after the TTL you choose, can be set to burn after its first read, and can be revoked manually at any time. The relay only ever stores ciphertext.
 
 == Changelog ==
+
+= 1.6.2 =
+* Fix: JIT badge now "JIT: ON — 0 buffer (off)" caution when opcache.jit=tracing but jit_buffer_size=0 (lab case), captures buffer_size even when enabled.
+* Fix: HTTP Calls table Tokens column (total_tokens + prompt+completion fallback ~est), status coloring >=500 red warning >=400 + slow >500, host + [redacted-path] hint, provider badge, total AI tokens in summary header (synthetic 579).
+* Fix: Tag pills split on comma AND whitespace lowercased dedup so "redlist ai" → two pills.
+* Fix: Remove duplicate pills from Metadata tab – env-health (OPCache/JIT/Object cache) and MUST pills (Cache/AI/etc) now top-only since always visible above tabs; Metadata shows raw table rows only.
+* Added: MUST pills at detail top: cache hit-rate (get_count/hit_rate/top_misses), option writes, AI tokens pill, http red-list retry storm + failure groups, AS health placeholder. Now top-only (NOT duplicated in Metadata – removed 2026-08-16-17 to avoid top+tab duplicate; env health already always-visible at top).
+* Fix: Low-contrast warning/caution badges dark text on light bg with border for a11y (was #dba617 ~2.5:1).
+* Tested up to WordPress 7.1-RC1 (manual zip flip + DB auth reset mysql_native_password, OOM empty, free sane, 79 routes/50 profiles, 200 OK both frontpage/gen, 8/8 infra PASS, single-session browser QA).
 
 = 1.6.1 =
 * Fix: Object cache wrapper re-entrancy guard — resolves 128M OOM under 100% background profiling (1436 profiles) when attribution hit cache via get_theme_root. Frontpage 200 OK restored.

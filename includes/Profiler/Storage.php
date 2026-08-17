@@ -83,15 +83,19 @@ class Storage {
 		}
 
 		// MUST #3 v1.6: http_red_list contains host/path grouping for storm detection.
-		// Path may contain secret tokens (see D46). Sanitize to host only prior to
-		// persistence so shared reports never leak path secrets. Counts remain accurate.
+		// Local retry storm detection groups by host + path. Keep path for local
+		// admin UX (user wants actual path in pill, not "[redacted-path]").
+		// Sanitizer still redacts path on share/export for privacy (D46 defense-in-depth).
 		if ( ! empty( $profile_data['http_red_list'] ) && is_array( $profile_data['http_red_list'] ) ) {
 			if ( ! empty( $profile_data['http_red_list']['retry_groups'] ) && is_array( $profile_data['http_red_list']['retry_groups'] ) ) {
 				foreach ( $profile_data['http_red_list']['retry_groups'] as $ri => $rg ) {
-					if ( isset( $rg['path'] ) ) {
-						// Keep only host for shareability; strip path containing possible token.
-						// Replace with safe placeholder to indicate path was used for grouping.
-						$profile_data['http_red_list']['retry_groups'][ $ri ]['path'] = '[redacted-path]';
+					if ( isset( $rg['path'] ) && '' !== $rg['path'] ) {
+						// Keep path for local display, truncate for safety.
+						$p = $rg['path'];
+						if ( strlen( $p ) > 120 ) {
+							$p = substr( $p, 0, 120 );
+						}
+						$profile_data['http_red_list']['retry_groups'][ $ri ]['path'] = $p;
 					}
 					if ( ! empty( $rg['calls'] ) && is_array( $rg['calls'] ) ) {
 						foreach ( $rg['calls'] as $ci => $c ) {

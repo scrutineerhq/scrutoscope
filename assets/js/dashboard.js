@@ -1909,11 +1909,39 @@
 		} );
 	}
 
-	function renderGroupedTable( groups ) {
+function renderGroupedTable( groups ) {
 		var $list = $( '#scrutoscope-profile-list' );
+		// Preserve typed search exactly - don't lowercase for display, only for matching downstream routeSearch already holds lowered.
+		// Keep input alive: never destroy it if it exists.
+		var $existingSearch = $list.find( '#scrutoscope-route-search' );
+		var searchValPreserved = '';
+		var searchSelStart = 0;
+		var searchSelEnd = 0;
+		var searchHadFocus = false;
+		if ( $existingSearch.length ) {
+			try {
+				searchValPreserved = $existingSearch.val() || '';
+				var ae = document.activeElement;
+				searchHadFocus = ae && ae.id === 'scrutoscope-route-search';
+				if ( searchHadFocus ) {
+					searchSelStart = ae.selectionStart;
+					searchSelEnd = ae.selectionEnd;
+				}
+			} catch( e ) {}
+		}
 
 		if ( ! groups || 0 === groups.length ) {
+			$list.empty();
+			var emptyBar = '<div class="scrutoscope-filter-bar">';
+			emptyBar += '<label>' + __( 'Showing:', 'scrutoscope' ) + ' <select id="scrutoscope-route-filter">';
+			emptyBar += '<option value="2xx"' + ( '2xx' === routeFilter ? ' selected' : '' ) + '>' + __( 'Pages that loaded', 'scrutoscope' ) + '</option>';
+			emptyBar += '<option value="non2xx"' + ( 'non2xx' === routeFilter ? ' selected' : '' ) + '>' + __( 'Other responses', 'scrutoscope' ) + '</option>';
+			emptyBar += '<option value=""' + ( '' === routeFilter ? ' selected' : '' ) + '>' + __( 'All requests', 'scrutoscope' ) + '</option>';
+			emptyBar += '</select></label>';
+			emptyBar += '<input type="search" id="scrutoscope-route-search" placeholder="' + esc( __( 'Search routes\u2026', 'scrutoscope' ) ) + '" value="' + esc( searchValPreserved || routeSearch ) + '" />';
+			emptyBar += '</div>';
 			$list.html(
+				emptyBar +
 				'<div class="scrutoscope-empty-state">' +
 				'<h3>' + __( 'No measurements yet', 'scrutoscope' ) + '</h3>' +
 				'<p>' + __( 'Start a profiling session to see where your server time goes, or turn on background measurement to capture requests automatically.', 'scrutoscope' ) + '</p>' +
@@ -1922,6 +1950,13 @@
 				'</div>' +
 				'</div>'
 			);
+			if ( searchHadFocus ) {
+				var $s0 = $list.find( '#scrutoscope-route-search' );
+				if ( $s0.length ) {
+					$s0.focus();
+					try { $s0[0].setSelectionRange( searchSelStart, searchSelEnd ); } catch(e2){}
+				}
+			}
 			return;
 		}
 
@@ -1964,87 +1999,107 @@
 		var pageEnd   = Math.min( pageStart + routePerPage, filtered.length );
 		var pageSlice = filtered.slice( pageStart, pageEnd );
 
-		// Filter bar.
-		var html = '<div class="scrutoscope-filter-bar">';
-		html += '<label>' + __( 'Showing:', 'scrutoscope' ) + ' <select id="scrutoscope-route-filter">';
-		html += '<option value="2xx"' + ( '2xx' === routeFilter ? ' selected' : '' ) + '>' + __( 'Pages that loaded', 'scrutoscope' ) + '</option>';
-		html += '<option value="non2xx"' + ( 'non2xx' === routeFilter ? ' selected' : '' ) + '>' + __( 'Other responses', 'scrutoscope' ) + '</option>';
-		html += '<option value=""' + ( '' === routeFilter ? ' selected' : '' ) + '>' + __( 'All requests', 'scrutoscope' ) + '</option>';
-		html += '</select></label>';
-		html += '<input type="search" id="scrutoscope-route-search" placeholder="' + esc( __( 'Search routes\u2026', 'scrutoscope' ) ) + '" value="' + esc( routeSearch ) + '" />';
-		html += '</div>';
+		var hasFilterBar = $list.find( '.scrutoscope-filter-bar' ).length > 0;
+		var tableHtml = '';
 
 		if ( 0 === filtered.length ) {
-			html += '<p class="scrutoscope-empty">' + __( 'No routes match the current filter.', 'scrutoscope' ) + '</p>';
-			$list.html( html );
-			return;
-		}
+			tableHtml += '<p class="scrutoscope-empty">' + __( 'No routes match the current filter.', 'scrutoscope' ) + '</p>';
+		} else {
+			tableHtml += '<table class="scrutoscope-profile-table widefat">';
+			tableHtml += '<thead><tr>';
+			tableHtml += sortHeader( __( 'Route', 'scrutoscope' ), 'route_key' );
+			tableHtml += sortHeader( __( 'Method', 'scrutoscope' ), 'request_method' );
+			tableHtml += sortHeader( __( 'Requests', 'scrutoscope' ), 'request_count' );
+			tableHtml += sortHeader( __( 'Avg Duration', 'scrutoscope' ), 'avg_duration_ns' );
+			tableHtml += '<th style="width:80px">' + __( 'Trend', 'scrutoscope' ) + '</th>';
+			tableHtml += sortHeader( __( 'Min', 'scrutoscope' ), 'min_duration_ns' );
+			tableHtml += sortHeader( __( 'Max', 'scrutoscope' ), 'max_duration_ns' );
+			tableHtml += sortHeader( __( 'Last Captured', 'scrutoscope' ), 'last_captured' );
+			tableHtml += '<th>' + __( 'Type', 'scrutoscope' ) + '</th>';
+			tableHtml += '</tr></thead><tbody>';
 
-		html += '<table class="scrutoscope-profile-table widefat">';
-		html += '<thead><tr>';
-		html += sortHeader( __( 'Route', 'scrutoscope' ), 'route_key' );
-		html += sortHeader( __( 'Method', 'scrutoscope' ), 'request_method' );
-		html += sortHeader( __( 'Requests', 'scrutoscope' ), 'request_count' );
-		html += sortHeader( __( 'Avg Duration', 'scrutoscope' ), 'avg_duration_ns' );
-		html += '<th style="width:80px">' + __( 'Trend', 'scrutoscope' ) + '</th>';
-		html += sortHeader( __( 'Min', 'scrutoscope' ), 'min_duration_ns' );
-		html += sortHeader( __( 'Max', 'scrutoscope' ), 'max_duration_ns' );
-		html += sortHeader( __( 'Last Captured', 'scrutoscope' ), 'last_captured' );
-		html += '<th>' + __( 'Type', 'scrutoscope' ) + '</th>';
-		html += '</tr></thead><tbody>';
+			for ( var i = 0; i < pageSlice.length; i++ ) {
+				var r = pageSlice[ i ];
+				var avgMs = ( parseFloat( r.avg_duration_ns ) / 1e6 ).toFixed( 1 );
+				var minMs = ( parseInt( r.min_duration_ns, 10 ) / 1e6 ).toFixed( 1 );
+				var maxMs = ( parseInt( r.max_duration_ns, 10 ) / 1e6 ).toFixed( 1 );
+				var types = typeBadges( r.profile_types || '' );
+				var route = r.route_key || __( '(unknown)', 'scrutoscope' );
 
-		for ( var i = 0; i < pageSlice.length; i++ ) {
-			var r = pageSlice[ i ];
-			var avgMs = ( parseFloat( r.avg_duration_ns ) / 1e6 ).toFixed( 1 );
-			var minMs = ( parseInt( r.min_duration_ns, 10 ) / 1e6 ).toFixed( 1 );
-			var maxMs = ( parseInt( r.max_duration_ns, 10 ) / 1e6 ).toFixed( 1 );
-			var types = typeBadges( r.profile_types || '' );
-			var route = r.route_key || __( '(unknown)', 'scrutoscope' );
+				// Two-line route label (F9).
+				var routeCell = '';
+				if ( r.route_label ) {
+					routeCell = '<div class="scrutoscope-route-name">' +
+						'<span class="scrutoscope-route-label">' + esc( r.route_label ) + '</span>' +
+						'<span class="scrutoscope-route-key">' + esc( route ) + '</span>' +
+						'</div>';
+				} else {
+					routeCell = '<span class="scrutoscope-route-key">' + esc( truncate( route, 50 ) ) + '</span>';
+				}
 
-			// Two-line route label (F9).
-			var routeCell = '';
-			if ( r.route_label ) {
-				routeCell = '<div class="scrutoscope-route-name">' +
-					'<span class="scrutoscope-route-label">' + esc( r.route_label ) + '</span>' +
-					'<span class="scrutoscope-route-key">' + esc( route ) + '</span>' +
-					'</div>';
-			} else {
-				routeCell = '<span class="scrutoscope-route-key">' + esc( truncate( route, 50 ) ) + '</span>';
+				tableHtml += '<tr class="scrutoscope-route-row" data-route-key="' + esc( r.route_key ) + '">';
+				tableHtml += '<td class="scrutoscope-route-cell">' + routeCell + '</td>';
+				tableHtml += '<td>' + esc( r.request_method ) + '</td>';
+				tableHtml += '<td class="numeric">' + parseInt( r.request_count, 10 ) + '</td>';
+				tableHtml += '<td class="scrutoscope-duration numeric">' + esc( avgMs ) + ' ms</td>';
+				tableHtml += '<td class="scrutoscope-trend-cell">' + renderMiniSparkline( r.duration_history ) + '</td>';
+				tableHtml += '<td class="numeric">' + esc( minMs ) + ' ms</td>';
+				tableHtml += '<td class="numeric">' + esc( maxMs ) + ' ms</td>';
+				tableHtml += '<td>' + esc( r.last_captured ) + '</td>';
+				tableHtml += '<td>' + types + '</td>';
+				tableHtml += '</tr>';
 			}
 
-			html += '<tr class="scrutoscope-route-row" data-route-key="' + esc( r.route_key ) + '">';
-			html += '<td class="scrutoscope-route-cell">' + routeCell + '</td>';
-			html += '<td>' + esc( r.request_method ) + '</td>';
-			html += '<td class="numeric">' + parseInt( r.request_count, 10 ) + '</td>';
-			html += '<td class="scrutoscope-duration numeric">' + esc( avgMs ) + ' ms</td>';
-			html += '<td class="scrutoscope-trend-cell">' + renderMiniSparkline( r.duration_history ) + '</td>';
-			html += '<td class="numeric">' + esc( minMs ) + ' ms</td>';
-			html += '<td class="numeric">' + esc( maxMs ) + ' ms</td>';
-			html += '<td>' + esc( r.last_captured ) + '</td>';
-			html += '<td>' + types + '</td>';
-			html += '</tr>';
+			tableHtml += '</tbody></table>';
+
+			// Pagination.
+			if ( totalPages > 1 ) {
+				tableHtml += '<div class="scrutoscope-pagination">';
+				tableHtml += '<a href="#" id="scrutoscope-route-page-first" class="button' + ( routePage <= 1 ? ' disabled' : '' ) + '">' + __( '&laquo; First', 'scrutoscope' ) + '</a>';
+				tableHtml += '<a href="#" id="scrutoscope-route-page-prev" class="button' + ( routePage <= 1 ? ' disabled' : '' ) + '">' + __( '&lsaquo; Previous', 'scrutoscope' ) + '</a>';
+				tableHtml += '<span class="scrutoscope-page-info">' + sprintf( __( 'Page %1$d of %2$d (%3$d routes)', 'scrutoscope' ), routePage, totalPages, filtered.length ) + '</span>';
+				tableHtml += '<a href="#" id="scrutoscope-route-page-next" class="button' + ( routePage >= totalPages ? ' disabled' : '' ) + '">' + __( 'Next &rsaquo;', 'scrutoscope' ) + '</a>';
+				tableHtml += '<a href="#" id="scrutoscope-route-page-last" class="button' + ( routePage >= totalPages ? ' disabled' : '' ) + '">' + __( 'Last &raquo;', 'scrutoscope' ) + '</a>';
+				tableHtml += '</div>';
+			} else if ( filtered.length > 0 ) {
+				tableHtml += '<div class="scrutoscope-pagination">';
+				tableHtml += '<span class="scrutoscope-page-info">' + sprintf( __( '%d routes', 'scrutoscope' ), filtered.length ) + '</span>';
+				tableHtml += '</div>';
+			}
 		}
 
-		html += '</tbody></table>';
-
-		// Pagination.
-		if ( totalPages > 1 ) {
-			html += '<div class="scrutoscope-pagination">';
-			html += '<a href="#" id="scrutoscope-route-page-first" class="button' + ( routePage <= 1 ? ' disabled' : '' ) + '">' + __( '&laquo; First', 'scrutoscope' ) + '</a>';
-			html += '<a href="#" id="scrutoscope-route-page-prev" class="button' + ( routePage <= 1 ? ' disabled' : '' ) + '">' + __( '&lsaquo; Previous', 'scrutoscope' ) + '</a>';
-			// translators: 1: current page number, 2: total number of pages, 3: total route count.
-			html += '<span class="scrutoscope-page-info">' + sprintf( __( 'Page %1$d of %2$d (%3$d routes)', 'scrutoscope' ), routePage, totalPages, filtered.length ) + '</span>';
-			html += '<a href="#" id="scrutoscope-route-page-next" class="button' + ( routePage >= totalPages ? ' disabled' : '' ) + '">' + __( 'Next &rsaquo;', 'scrutoscope' ) + '</a>';
-			html += '<a href="#" id="scrutoscope-route-page-last" class="button' + ( routePage >= totalPages ? ' disabled' : '' ) + '">' + __( 'Last &raquo;', 'scrutoscope' ) + '</a>';
-			html += '</div>';
-		} else if ( filtered.length > 0 ) {
-			html += '<div class="scrutoscope-pagination">';
-			// translators: %d is the total number of routes.
-			html += '<span class="scrutoscope-page-info">' + sprintf( __( '%d routes', 'scrutoscope' ), filtered.length ) + '</span>';
-			html += '</div>';
+		if ( ! hasFilterBar ) {
+			// First render — build filter bar + table together.
+			var fullHtml = '<div class="scrutoscope-filter-bar">';
+			fullHtml += '<label>' + __( 'Showing:', 'scrutoscope' ) + ' <select id="scrutoscope-route-filter">';
+			fullHtml += '<option value="2xx"' + ( '2xx' === routeFilter ? ' selected' : '' ) + '>' + __( 'Pages that loaded', 'scrutoscope' ) + '</option>';
+			fullHtml += '<option value="non2xx"' + ( 'non2xx' === routeFilter ? ' selected' : '' ) + '>' + __( 'Other responses', 'scrutoscope' ) + '</option>';
+			fullHtml += '<option value=""' + ( '' === routeFilter ? ' selected' : '' ) + '>' + __( 'All requests', 'scrutoscope' ) + '</option>';
+			fullHtml += '</select></label>';
+			var firstInputVal = searchValPreserved || routeSearch;
+			fullHtml += '<input type="search" id="scrutoscope-route-search" placeholder="' + esc( __( 'Search routes\u2026', 'scrutoscope' ) ) + '" value="' + esc( firstInputVal ) + '" />';
+			fullHtml += '</div>';
+			fullHtml += tableHtml;
+			$list.html( fullHtml );
+		} else {
+			// Subsequent renders — keep existing filter bar (and its focused input) intact.
+			// Only update filter dropdown selected value without recreating input.
+			var $filterSel = $list.find( '#scrutoscope-route-filter' );
+			if ( $filterSel.length ) {
+				$filterSel.val( routeFilter );
+			}
+			// Replace everything after filter bar.
+			$list.find( '.scrutoscope-filter-bar' ).nextAll().remove();
+			$list.append( tableHtml );
+			// Focus never left the input because we didn't touch it. No need to refocus, but ensure selection still valid if we did.
+			if ( searchHadFocus ) {
+				var $sf = $list.find( '#scrutoscope-route-search' );
+				if ( $sf.length ) {
+					// Value already correct (preserved). Ensure cursor.
+					try { $sf[0].setSelectionRange( searchSelStart, searchSelEnd ); } catch(e4) {}
+				}
+			}
 		}
-
-		$list.html( html );
 	}
 
 	function showGroupedView() {
@@ -2482,6 +2537,16 @@
 		html += '<button type="button" class="button" id="scrutoscope-compare-pick-btn" title="' + esc( __( 'Compare with another profile', 'scrutoscope' ) ) + '"><span class="dashicons dashicons-randomize"></span> ' + __( 'Compare', 'scrutoscope' ) + '</button>';
 		html += '</div>';
 
+		// Tag pills row in detail view – mirrors History/tags list to avoid hidden-feature anti-pattern.
+		if ( profileTags ) {
+			var tagPillsHtml = renderTagPills( profileTags );
+			if ( tagPillsHtml ) {
+				html += '<div class="scrutoscope-tag-pills-detail" style="margin:10px 0 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">';
+				html += '<span class="scrutoscope-muted" style="margin-right:4px;">' + esc( scrutoscopeAdmin.i18n.tags || 'Tags' ) + ':</span>' + tagPillsHtml;
+				html += '</div>';
+			}
+		}
+
 		// Header with role pill.
 		var headerLabel = esc( request.method ) + ' ' + esc( stripDomain( request.url ) );
 		if ( request.ajax_action ) {
@@ -2511,6 +2576,9 @@
 		if ( envHealth && ( envHealth.opcache || envHealth.jit || envHealth.object_cache ) ) {
 			html += formatEnvHealthPills( envHealth );
 		}
+
+		// MUST pills: cache hit-rate, option writes, AI tokens, http red-list (D51-D53).
+		html += renderMustSummaryPills( summary, data.http_red_list || summary.http_red_list || {}, data.action_scheduler || summary.action_scheduler || {} );
 
 		// Cron hook summary strip — per-hook breakdown for cron profiles.
 		var cronHooks = data.cron_hooks || [];
@@ -3143,6 +3211,7 @@
 		var totalHttpMs = 0;
 		var aiCount = 0;
 		var aiTotalMs = 0;
+		var aiTotalTokens = 0;
 		var providers = {};
 		for ( var h = 0; h < httpCalls.length; h++ ) {
 			var _hc = httpCalls[ h ];
@@ -3151,6 +3220,11 @@
 			if ( _hc.provider ) {
 				aiCount++;
 				aiTotalMs += _dur;
+				if ( _hc.total_tokens ) {
+					aiTotalTokens += parseInt( _hc.total_tokens, 10 ) || 0;
+				} else if ( _hc.prompt_tokens || _hc.completion_tokens ) {
+					aiTotalTokens += ( parseInt( _hc.prompt_tokens, 10 ) || 0 ) + ( parseInt( _hc.completion_tokens, 10 ) || 0 );
+				}
 				providers[ _hc.provider ] = ( providers[ _hc.provider ] || 0 ) + 1;
 			} else {
 				// Back-compat: re-detect from URL if provider missing (old profiles stored host-only).
@@ -3168,6 +3242,9 @@
 					_hc.provider = _prov;
 					aiCount++;
 					aiTotalMs += _dur;
+					if ( _hc.total_tokens ) {
+						aiTotalTokens += parseInt( _hc.total_tokens, 10 ) || 0;
+					}
 					providers[ _prov ] = ( providers[ _prov ] || 0 ) + 1;
 				}
 			}
@@ -3179,7 +3256,11 @@
 		// translators: 1: a count label, 2: a total (time or size).
 		html += sprintf( __( '%1$s totaling %2$s', 'scrutoscope' ), httpCountLabel, '<strong>' + totalHttpMs.toFixed( 1 ) + ' ms</strong>' );
 		if ( aiCount > 0 ) {
-			html += ' &middot; <span class="scrutoscope-ai-summary">' + esc( String( aiCount ) ) + ' AI calls totaling ' + aiTotalMs.toFixed( 1 ) + ' ms</span>';
+			var aiTokenLabel = '';
+			if ( aiTotalTokens > 0 ) {
+				aiTokenLabel = ', ' + aiTotalTokens + ' tokens';
+			}
+			html += ' &middot; <span class="scrutoscope-ai-summary">' + esc( String( aiCount ) ) + ' AI calls totaling ' + aiTotalMs.toFixed( 1 ) + ' ms' + aiTokenLabel + '</span>';
 		}
 		html += '</div>';
 
@@ -3218,6 +3299,7 @@
 		html += sortableHeader( 'httpcalls', 'provider', __( 'Provider', 'scrutoscope' ), 'string' );
 		html += sortableHeader( 'httpcalls', 'status', __( 'Status', 'scrutoscope' ), 'number' );
 		html += sortableHeader( 'httpcalls', 'duration_ms', __( 'Duration', 'scrutoscope' ), 'number' );
+		html += sortableHeader( 'httpcalls', 'total_tokens', __( 'Tokens', 'scrutoscope' ), 'number' );
 		html += sortableHeader( 'httpcalls', 'source_name', __( 'Source', 'scrutoscope' ), 'string' );
 		html += sortableHeader( 'httpcalls', 'caller_str', __( 'Caller', 'scrutoscope' ), 'string' );
 		html += '</tr></thead><tbody>';
@@ -3225,7 +3307,17 @@
 		for ( var i = 0; i < displayCalls.length; i++ ) {
 			var hc   = displayCalls[ i ];
 			var hMs  = ( hc.duration_ms || 0 ).toFixed( 1 );
-			var slow = hc.duration_ms > 500 ? ' class="scrutoscope-slow-query"' : '';
+			var statusCode = parseInt( hc.status, 10 ) || 0;
+			var rowCls = '';
+			if ( hc.duration_ms > 500 ) {
+				rowCls = 'scrutoscope-slow-query';
+			}
+			if ( statusCode >= 500 || hc.is_error ) {
+				rowCls = ( rowCls ? rowCls + ' ' : '' ) + 'scrutoscope-http-error';
+			} else if ( statusCode >= 400 ) {
+				rowCls = ( rowCls ? rowCls + ' ' : '' ) + 'scrutoscope-http-warning';
+			}
+			var trOpen = rowCls ? '<tr class="' + rowCls + '">' : '<tr>';
 			var statusLabel = hc.is_error ? __( 'Error', 'scrutoscope' ) : String( hc.status || '—' );
 			var sourceName  = '';
 			if ( hc.caller && hc.caller.attribution ) {
@@ -3235,21 +3327,67 @@
 			hc.source_name = sourceName;
 			hc.caller_str  = callerStr;
 
-			html += '<tr' + slow + '>';
+			// Tokens — prompt/completion/total per D52, fallback estimated.
+			var tokenCell = '<span class="scrutoscope-muted">—</span>';
+			if ( hc.provider ) {
+				var totalTokens = hc.total_tokens;
+				if ( null === totalTokens || 'undefined' === typeof totalTokens ) {
+					var pt = parseInt( hc.prompt_tokens, 10 ) || 0;
+					var ct = parseInt( hc.completion_tokens, 10 ) || 0;
+					if ( pt || ct ) {
+						totalTokens = pt + ct;
+					}
+				}
+				if ( totalTokens ) {
+					if ( hc.prompt_tokens && hc.completion_tokens ) {
+						tokenCell = esc( String( totalTokens ) ) + ' <span class="scrutoscope-muted" title="' + esc( __( 'Input / output tokens', 'scrutoscope' ) ) + '">(' + esc( String( hc.prompt_tokens ) ) + ' in / ' + esc( String( hc.completion_tokens ) ) + ' out)</span>';
+					} else if ( hc.estimated ) {
+						tokenCell = esc( String( totalTokens ) ) + ' <span class="scrutoscope-muted" title="' + esc( __( 'Approximated as len(text)/4 for non-API AI calls', 'scrutoscope' ) ) + '">est. tokens</span>';
+					} else {
+						tokenCell = esc( String( totalTokens ) );
+					}
+				} else if ( hc.estimated && hc.total_tokens ) {
+					tokenCell = esc( String( hc.total_tokens ) ) + ' <span class="scrutoscope-muted" title="' + esc( __( 'Approximated as len(text)/4 for non-API AI calls', 'scrutoscope' ) ) + '">est. tokens</span>';
+				}
+			}
+
+			html += trOpen;
 			html += '<td class="numeric">' + ( i + 1 ) + '</td>';
 			html += '<td>' + esc( hc.method || 'GET' ) + '</td>';
-			var urlCell = '<code>' + esc( truncate( hc.url || '', 60 ) ) + '</code>';
+			var urlHost = hc.url_host || hc.host || hc.url || '';
+			var urlDisplay = hc.url || urlHost;
+			// D46: urls reduced to scheme+host — show host, indicate [redacted-path] for clarity per browser audit.
+			var urlLabel = urlHost || urlDisplay;
+			var urlTitle = hc.url || urlHost;
+			// If original path exists in record but was stripped, hint it was redacted.
+			var pathHint = '';
+			var rawPath = hc.path || hc.url_path || '';
+			if ( rawPath && '/' !== rawPath && '[redacted-path]' !== rawPath ) {
+				// Path exists but URL was stripped — UI kept clean, but we surface the redaction intent.
+				pathHint = ' <span class="scrutoscope-muted" title="' + esc( rawPath ) + '">[redacted-path]</span>';
+			} else if ( '[redacted-path]' === rawPath ) {
+				pathHint = ' <span class="scrutoscope-muted">[redacted-path]</span>';
+			}
+			var urlCell = '<code>' + esc( truncate( urlLabel, 60 ) ) + '</code>' + pathHint;
+			html += '<td class="scrutoscope-sql-cell" title="' + esc( urlTitle ) + '">' + urlCell + '</td>';
 			if ( hc.provider ) {
 				var label = hc.provider.charAt( 0 ).toUpperCase() + hc.provider.slice( 1 );
 				// Special-case OpenAI capitalization.
 				if ( hc.provider === 'openai' ) label = 'OpenAI';
 				if ( hc.provider === 'openrouter' ) label = 'OpenRouter';
-				urlCell += ' <span class="scrutoscope-ai-badge" title="AI provider: ' + esc( hc.provider ) + '">AI \u00b7 ' + esc( label ) + '</span>';
+				html += '<td><span class="scrutoscope-ai-badge" title="AI provider: ' + esc( hc.provider ) + '">AI \u00b7 ' + esc( label ) + '</span></td>';
+			} else {
+				html += '<td><span class="scrutoscope-muted">—</span></td>';
 			}
-			html += '<td class="scrutoscope-sql-cell" title="' + esc( hc.url ) + '">' + urlCell + '</td>';
-			html += '<td>' + ( hc.provider ? '<span class="scrutoscope-ai-provider">' + esc( hc.provider ) + '</span>' : '<span class="scrutoscope-muted">—</span>' ) + '</td>';
-			html += '<td class="numeric">' + esc( statusLabel ) + '</td>';
+			var statusCls = '';
+			if ( statusCode >= 500 || hc.is_error ) {
+				statusCls = ' scrutoscope-status-500';
+			} else if ( statusCode >= 400 ) {
+				statusCls = ' scrutoscope-status-4xx';
+			}
+			html += '<td class="numeric' + statusCls + '">' + esc( statusLabel ) + '</td>';
 			html += '<td class="numeric">' + hMs + ' ms</td>';
+			html += '<td class="numeric">' + tokenCell + '</td>';
 			html += '<td>' + esc( sourceName ) + '</td>';
 			var hcFrames = callerStr.split( ', ' );
 			var hcShort = truncate( callerStr, 60 );
@@ -3597,12 +3735,28 @@
 
 		// JIT pill.
 		var jitEnabled = !! jit.enabled;
-		var jitLabel = 'JIT: ' + ( jitEnabled ? 'ON' : 'off' );
-		if ( jitEnabled && jit.buffer_size ) {
-			jitLabel += ' (' + jit.buffer_size + ')';
+		var jitBuf = jit.buffer_size;
+		var jitKind = jit.kind || '';
+		var hasBuf = jitBuf && '0' !== String( jitBuf ) && 0 !== jitBuf;
+		var jitLabel = 'JIT: ' + ( jitEnabled && hasBuf ? 'ON' : 'off' );
+		if ( jitEnabled ) {
+			if ( ! hasBuf && ( '0' === String( jitBuf ) || 0 === jitBuf ) ) {
+				jitLabel = 'JIT: ON — 0 buffer (off)';
+			} else if ( jitBuf ) {
+				jitLabel += ' (' + jitBuf + ( jitKind ? ', ' + jitKind : '' ) + ')';
+			} else if ( jitKind ) {
+				jitLabel += ' (' + jitKind + ')';
+			}
 		}
-		var jitCls = jitEnabled ? 'autoload-on' : 'autoload-off';
+		var jitCls = jitEnabled && hasBuf ? 'autoload-on' : 'autoload-off';
+		// If ON but no buffer, give it the caution style so it stands out like the 0 case you screenshotted.
+		if ( jitEnabled && ! hasBuf ) {
+			jitCls = 'autoload-auto';
+		}
 		html += '<span class="scrutoscope-autoload-badge ' + jitCls + '">' + esc( jitLabel ) + '</span>';
+		if ( jitEnabled && ! hasBuf ) {
+			html += '<span class="scrutoscope-options-caution"> ' + esc( __( 'JIT enabled but no buffer — set opcache.jit_buffer_size=100M to actually use it.', 'scrutoscope' ) ) + '</span>';
+		}
 
 		// Object cache pill.
 		var ocLabel = 'Object cache: ' + ( objCache || 'none' );
@@ -3619,14 +3773,135 @@
 		return html;
 	}
 
+	function renderMustSummaryPills( summary, redList, asHealth ) {
+		summary = summary || {};
+		redList = redList || {};
+		asHealth = asHealth || {};
+
+		var hasCache = ( 'cache_get_count' in summary );
+		var hasOpt = ( 'option_write_count' in summary );
+		var hasAi = ( summary.ai_call_count > 0 || summary.ai_total_tokens > 0 );
+		var hasRed = ( ( redList.retry_groups && redList.retry_groups.length ) || ( redList.failure_groups && redList.failure_groups.length ) || ( redList.retry_groups === undefined && redList.failure_groups === undefined && ( redList.length || summary.http_red_list ) ) );
+		var hasAS = ( asHealth.pending || asHealth.failed || asHealth.queued );
+
+		// Also detect legacy flat red_list shape from summary.http_red_list.
+		var flatRed = null;
+		if ( ! hasRed && summary.http_red_list ) {
+			flatRed = summary.http_red_list;
+			if ( ( flatRed.retry_groups && flatRed.retry_groups.length ) || ( flatRed.failure_groups && flatRed.failure_groups.length ) ) {
+				hasRed = true;
+			}
+		}
+		if ( ! hasCache && ! hasOpt && ! hasAi && ! hasRed && ! hasAS ) {
+			return '';
+		}
+
+		var html = '<div class="scrutoscope-must-pills">';
+
+		// Cache hit-rate pill (MUST #2) — show only when we have cache data.
+		if ( hasCache ) {
+			var getCount = summary.cache_get_count || 0;
+			var hitRate = summary.cache_hit_rate;
+			var missCount = summary.cache_miss_count || 0;
+			var cacheCls = 'autoload-on';
+			if ( null !== hitRate && hitRate < 80 && getCount > 20 ) {
+				cacheCls = 'autoload-auto';
+			} else if ( null !== hitRate && hitRate < 50 && getCount > 20 ) {
+				cacheCls = 'autoload-off';
+			}
+			var cacheLabel = 'Cache: ' + getCount + ' gets';
+			if ( null !== hitRate ) {
+				cacheLabel += ', ' + hitRate + '% hit';
+			}
+			if ( missCount ) {
+				cacheLabel += ', ' + missCount + ' miss';
+			}
+			html += '<span class="scrutoscope-autoload-badge ' + cacheCls + ' scrutoscope-cache-pill">' + esc( cacheLabel ) + '</span>';
+
+			// Top misses inline when low hit rate.
+			if ( summary.cache_top_misses && summary.cache_top_misses.length && hitRate < 85 ) {
+				var topMiss = summary.cache_top_misses[ 0 ];
+				if ( topMiss && topMiss.key ) {
+					html += '<span class="scrutoscope-muted" style="font-size:11px;">top miss: ' + esc( topMiss.key ) + ' (' + esc( topMiss.group || 'default' ) + ') x' + esc( String( topMiss.count ) ) + '</span>';
+				}
+			}
+		}
+
+		// Option writes (MUST #2 write-trace).
+		if ( hasOpt ) {
+			var owCount = summary.option_write_count || 0;
+			var owCls = owCount > 5 ? 'autoload-auto' : 'autoload-on';
+			if ( owCount > 20 ) { owCls = 'autoload-off'; }
+			html += '<span class="scrutoscope-autoload-badge ' + owCls + '">Option writes: ' + esc( String( owCount ) ) + '</span>';
+		}
+
+		// AI token pill (MUST #3 D52).
+		if ( hasAi ) {
+			var aiTokens = summary.ai_total_tokens || summary.ai_estimated_tokens || 0;
+			var aiCalls = summary.ai_call_count || 0;
+			var aiLabel = 'AI: ' + aiCalls + ' call' + ( aiCalls !== 1 ? 's' : '' );
+			if ( aiTokens ) {
+				aiLabel += ', ' + aiTokens + ' tokens';
+			}
+			if ( summary.ai_providers && summary.ai_providers.length ) {
+				aiLabel += ' (' + summary.ai_providers.join( ', ' ) + ')';
+			}
+			html += '<span class="scrutoscope-autoload-badge scrutoscope-ai-tokens-badge">' + esc( aiLabel ) + '</span>';
+		}
+
+		// HTTP red-list pill (MUST #3 D51).
+		var effectiveRed = redList && ( redList.retry_groups || redList.failure_groups ) ? redList : flatRed;
+		if ( effectiveRed ) {
+			var retryGroups = effectiveRed.retry_groups || [];
+			var failGroups = effectiveRed.failure_groups || [];
+			if ( retryGroups.length ) {
+				for ( var rg = 0; rg < retryGroups.length; rg++ ) {
+					var r = retryGroups[ rg ];
+					var host = r.host || r.url_host || 'unknown host';
+					var path = r.path || r.url_path || '';
+					// Show actual path for local admin UX — Sanitizer still redacts on share.
+					if ( '[redacted-path]' === path ) {
+						path = '';
+					} else if ( path ) {
+						path = ' ' + path;
+					} else {
+						path = '';
+					}
+					html += '<span class="scrutoscope-autoload-badge scrutoscope-redlist-badge">Retry storm: ' + esc( host ) + esc( path ) + ' x' + esc( String( r.count || r.retry_count || 3 ) ) + '</span>';
+				}
+			}
+			if ( failGroups.length ) {
+				for ( var fg = 0; fg < failGroups.length; fg++ ) {
+					var f = failGroups[ fg ];
+					var fhost = f.host || f.url_host || 'unknown host';
+					var fcount = f.count || f.failure_count || 2;
+					html += '<span class="scrutoscope-autoload-badge scrutoscope-redlist-badge">Failures: ' + esc( fhost ) + ' x' + esc( String( fcount ) ) + ' (5xx/timeout)</span>';
+				}
+			}
+		}
+
+		// AS health pill (MUST #3b D53) — when cronData provides AS queue health.
+		if ( hasAS || ( typeof cronData !== 'undefined' && cronData && cronData.as_health ) ) {
+			var asData = asHealth.pending ? asHealth : ( cronData && cronData.as_health ? cronData.as_health : {} );
+			if ( asData.pending || asData.failed ) {
+				var asLabel = 'AS: ' + ( asData.pending || 0 ) + ' pending';
+				if ( asData.failed ) { asLabel += ', ' + asData.failed + ' failed'; }
+				if ( asData.oldest_pending_age_s ) {
+					asLabel += ', oldest ' + Math.round( asData.oldest_pending_age_s / 60 ) + 'm ago';
+				}
+				var asCls = asData.failed > 0 ? 'autoload-off' : 'autoload-auto';
+				html += '<span class="scrutoscope-autoload-badge ' + asCls + '">' + esc( asLabel ) + '</span>';
+			}
+		}
+
+		html += '</div>';
+		return html;
+	}
+
 	function renderMetadata( request, summary, envHealth ) {
 		var memPeak = summary.memory_peak || request.memory_peak || 0;
 		var memAlloc = summary.memory_allocated || 0;
 		var html = '';
-		// Env health pills at top — always visible when available.
-		if ( envHealth && ( envHealth.opcache || envHealth.jit || envHealth.object_cache ) ) {
-			html += formatEnvHealthPills( envHealth );
-		}
 		html += '<table class="scrutoscope-source-table widefat">';
 		html += '<tbody>';
 		html += '<tr><td>' + __( 'Route', 'scrutoscope' ) + '</td><td>' + esc( request.route_class || '—' ) + '</td></tr>';
@@ -3648,6 +3923,59 @@
 		html += '<tr><td>' + __( 'Sources Identified', 'scrutoscope' ) + '</td><td>' + ( summary.source_count || 0 ) + '</td></tr>';
 		if ( summary.asset_count ) {
 			html += '<tr><td>' + __( 'Enqueued Assets', 'scrutoscope' ) + '</td><td>' + summary.asset_count + ( summary.asset_total_size ? ' (' + formatBytes( summary.asset_total_size ) + ')' : '' ) + '</td></tr>';
+		}
+		// MUST #2 cache deepening.
+		if ( 'cache_get_count' in summary ) {
+			var cacheDetail = '';
+			if ( null !== summary.cache_hit_rate ) {
+				cacheDetail = summary.cache_hit_rate + '% hit (' + ( summary.cache_hit_count || 0 ) + '/' + ( summary.cache_get_count || 0 ) + ' gets, ' + ( summary.cache_miss_count || 0 ) + ' miss)';
+			} else if ( summary.cache_get_count ) {
+				cacheDetail = summary.cache_get_count + ' gets';
+			}
+			if ( cacheDetail ) {
+				html += '<tr><td>' + __( 'Object Cache', 'scrutoscope' ) + '</td><td>' + esc( cacheDetail ) + '</td></tr>';
+			}
+			if ( summary.cache_top_misses && summary.cache_top_misses.length ) {
+				var missList = [];
+				for ( var mi = 0; mi < Math.min( summary.cache_top_misses.length, 5 ); mi++ ) {
+					var m = summary.cache_top_misses[ mi ];
+					missList.push( esc( ( m.key || '' ) + ' (' + ( m.group || 'default' ) + ') x' + ( m.count || 0 ) ) );
+				}
+				html += '<tr><td>' + __( 'Top Cache Misses', 'scrutoscope' ) + '</td><td>' + missList.join( ', ' ) + '</td></tr>';
+			}
+		}
+		// MUST #2 option writes.
+		if ( 'option_write_count' in summary ) {
+			html += '<tr><td>' + __( 'Option Writes', 'scrutoscope' ) + '</td><td>' + esc( String( summary.option_write_count || 0 ) ) + '</td></tr>';
+		}
+		// MUST #3 AI token pill summary in metadata.
+		if ( summary.ai_call_count > 0 || summary.ai_total_tokens ) {
+			var aiMeta = ( summary.ai_call_count || 0 ) + ' call' + ( summary.ai_call_count !== 1 ? 's' : '' );
+			if ( summary.ai_total_tokens ) {
+				aiMeta += ', ' + summary.ai_total_tokens + ' tokens';
+			} else if ( summary.ai_estimated_tokens ) {
+				aiMeta += ', ' + summary.ai_estimated_tokens + ' tokens (est)';
+			}
+			if ( summary.ai_providers && summary.ai_providers.length ) {
+				aiMeta += ' (' + summary.ai_providers.join( ', ' ) + ')';
+			}
+			html += '<tr><td>' + __( 'AI Usage', 'scrutoscope' ) + '</td><td>' + esc( aiMeta ) + '</td></tr>';
+		}
+		// MUST #3 HTTP red-list.
+		var redForMeta = summary.http_red_list || {};
+		if ( redForMeta.retry_groups && redForMeta.retry_groups.length ) {
+			for ( var rmi = 0; rmi < redForMeta.retry_groups.length; rmi++ ) {
+				var rm = redForMeta.retry_groups[ rmi ];
+				var rmPath = rm.path || rm.url_path || '';
+				if ( '[redacted-path]' === rmPath ) { rmPath = ''; }
+				html += '<tr><td>' + __( 'Retry Storm', 'scrutoscope' ) + '</td><td>' + esc( ( rm.host || '' ) ) + ( rmPath ? ' ' + esc( rmPath ) : '' ) + ' x' + esc( String( rm.count || 3 ) ) + '</td></tr>';
+			}
+		}
+		if ( redForMeta.failure_groups && redForMeta.failure_groups.length ) {
+			for ( var fmi = 0; fmi < redForMeta.failure_groups.length; fmi++ ) {
+				var fm = redForMeta.failure_groups[ fmi ];
+				html += '<tr><td>' + __( 'HTTP Failures', 'scrutoscope' ) + '</td><td>' + esc( ( fm.host || '' ) ) + ' x' + esc( String( fm.count || 2 ) ) + ' (5xx/timeout)</td></tr>';
+			}
 		}
 		html += '</tbody></table>';
 		return html;
@@ -4651,6 +4979,23 @@
 			return;
 		}
 
+		// Live-update tag pills row to match History view behavior.
+		var $pillsRow = $( '.scrutoscope-tag-pills-detail' );
+		if ( tags ) {
+			var pillsHtml = renderTagPills( tags );
+			if ( pillsHtml ) {
+				if ( $pillsRow.length ) {
+					$pillsRow.html( '<span class="scrutoscope-muted" style="margin-right:4px;">' + esc( scrutoscopeAdmin.i18n.tags || 'Tags' ) + ':</span>' + pillsHtml );
+				} else {
+					$( '.scrutoscope-pin-toolbar' ).after( '<div class="scrutoscope-tag-pills-detail" style="margin:10px 0 12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><span class="scrutoscope-muted" style="margin-right:4px;">' + esc( scrutoscopeAdmin.i18n.tags || 'Tags' ) + ':</span>' + pillsHtml + '</div>' );
+				}
+			} else {
+				$pillsRow.remove();
+			}
+		} else {
+			$pillsRow.remove();
+		}
+
 		$.post( scrutoscopeAdmin.ajaxUrl, {
 			action:     'scrutoscope_update_annotation',
 			nonce:      scrutoscopeAdmin.nonce,
@@ -4865,13 +5210,18 @@
 		if ( ! tagStr ) {
 			return '';
 		}
-		var tags = tagStr.split( ',' );
+		// Tags are stored comma-separated but synthetic / CLI may use space-separated.
+		// Split on any run of commas or whitespace to avoid "redlist ai" as one pill.
+		var tags = tagStr.split( /[,\s]+/ );
 		var html = '';
+		var seen = {};
 		for ( var i = 0; i < tags.length; i++ ) {
-			var t = tags[ i ].trim();
-			if ( t ) {
-				html += '<span class="scrutoscope-tag-pill">' + esc( t ) + '</span>';
+			var t = tags[ i ].trim().toLowerCase();
+			if ( ! t || seen[ t ] ) {
+				continue;
 			}
+			seen[ t ] = true;
+			html += '<span class="scrutoscope-tag-pill">' + esc( t ) + '</span>';
 		}
 		return html;
 	}

@@ -203,3 +203,15 @@ Verification: after workaround, `Total Profiles 1436 Table Size 322.4 MB PHP 8.3
 **Do:** Add static `$in_record` guard at top of `ObjectCacheWrapper::record()` to bail if already inside recording. Keep cap at 1200 entries, and keep `build_cache_calls()` slice at 1000. Also note `get_theme_root()` cache dependency — if classification needs to be 100% side-effect free, replace theme root loop with direct string check for `/wp-content/themes/` and `/themes/` to avoid cache hit entirely (future improvement).
 
 Mitigation shipped in 1.6.1-dev-oom-fix (re-entrancy guard, build 332K 2026-08-13 07:03) and options fix `background_profiling=0 sample_rate=0` via direct DB update `wp_options`. After fix, `curl https://lab.scrutoscope.dev/` 200 OK restored 07:03:40 UTC.
+
+---
+
+### Hiding a discoverable feature in one weird spot is an anti-pattern
+
+**What happened (Aug 16, 2026):** Tag pill rendering (`renderTagPills` split on `/[,\s]+/`) only existed in the History list's Tags column. In profile detail view, only the raw Tags `<input>` was visible — no pills. User who typed `redlist ai` expected two pills but saw none on the detail page. They described it as "we put this one cool feature in this one weird spot nobody will look for it."
+
+**Don't:** Put the human-readable visualization of a feature (pills, badges, derived state) in only one table column that requires navigating back to History to see. If users care about a classification (tags), they'll look for it where they're already looking (profile header), not where we happened to first implement it.
+
+**Do:** Surface the same affordance everywhere that context appears: History list pills *and* detail header pills row `.scrutoscope-tag-pills-detail`. Re-use `renderTagPills()` in `renderProfileDetail()` right after the pin toolbar, before the header/metrics, using the same split/lowercase/dedup. Also live-update the detail pill row on `blur` of the Tags input (immediate feedback loop, no reload needed) — mirroring the History list refresh on next load. This keeps tag visibility consistent regardless of entry point.
+
+Fixed in 1.6.2 on 2026-08-16: added detail pills row +live-update in `dashboard.js` (316453) + `dashboard.min.js` copy, deployed to lab 45.79.25.40 and verified via browser History (2 pills redlist+ai) and Detail (same row visible top).

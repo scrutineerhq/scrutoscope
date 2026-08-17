@@ -130,7 +130,14 @@ class Environment {
 				$kind    = $jit;
 			}
 			$buf = ini_get( 'opcache.jit_buffer_size' );
-			if ( is_string( $buf ) && '' !== $buf && '0' !== $buf ) {
+			if ( is_string( $buf ) && '' !== $buf ) {
+				$buffer_size = $buf;
+			}
+		} else {
+			// When JIT is enabled via opcache_get_status but ini still says 0 buffer,
+			// capture that 0 so UI can explain "ON — 0 buffer (off)".
+			$buf = ini_get( 'opcache.jit_buffer_size' );
+			if ( is_string( $buf ) && '' !== $buf && null === $buffer_size ) {
 				$buffer_size = $buf;
 			}
 		}

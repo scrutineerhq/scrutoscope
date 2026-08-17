@@ -5,6 +5,24 @@ All notable changes to Scrutoscope will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.6.2] - 2026-08-16
+
+### Fixed
+- JIT badge: when `opcache.jit=tracing` but `jit_buffer_size=0` (effectively off, as on lab) now renders "JIT: ON — 0 buffer (off)" with caution styling instead of ambiguous "JIT: ON (0)". `Environment.php` captures `buffer_size` even when JIT reports enabled.
+- HTTP Calls table: Added Tokens column (`total_tokens` + `prompt+completion` fallback with `~est` flag), status coloring (`>=500` → `scrutoscope-http-error` red, `>=400` warning, slow >500 retained), host + `[redacted-path]` label for same-host paths, provider badge styling, total AI tokens in summary (579 tokens) per synthetic expectation.
+- Tag pills: split on comma AND whitespace with lowercased dedup so "redlist ai" becomes two pills not one (browser audit 13175d63-0a9b failed case).
+- Remove duplicate pills in Metadata tab – env-health + MUST pills were rendered both top-of-detail (always visible) and again inside Metadata; keep top only, Metadata shows raw table rows only (route filter/search preservation fix + tag row .scrutoscope-tag-pills-detail live-update).
+- Tags shorthand: back-compat re-detect provider from URL when older profiles stored host-only.
+
+### Added
+- MUST pills at detail top (D50-D53): cache hit-rate pill (`cache_get_count`, `cache_hit_count`, `cache_hit_rate`, `cache_top_misses`), option writes count (`option_write_count`), AI tokens pill (`ai_call_count`, `ai_total_tokens`, `ai_providers`), http red-list pill (retry storm + failure groups) with `[redacted-path]` user-friendly label, AS health placeholder reading `cronData.as_health` when present. Now top-only (NOT duplicated in Metadata – 2026-08-16-17 fix).
+- Low-contrast warning fix: `.scrutoscope-options-warning` / `.scrutoscope-options-caution` now dark text on light bg with border + padding for a11y (previously `#dba617` on white ~2.5:1).
+- WP 7.1-RC1 support: tested up to 7.1-RC1 (manual zip flip 36M, DB auth reset `mysql_native_password wpsecret/rootsecret` via skip-grant sidecar, homepage/gen 200 OK both 80889/200 warning 0, OOM dmesg empty, free 430Mi avail swap 97Mi/495M, 79 routes 50 profiles, 8/8 infra PASS 0 must-fix, single-session browser QA per TEST_PLAN).
+
+### Changed
+- Dashboard JS: `renderHttpCallsTable` aggregates AI tokens for summary, `renderMustSummaryPills()` new function, `renderTagPills()` split regex `/[,\s]+/`.
+- CSS: added `.scrutoscope-http-error`, `.scrutoscope-http-warning`, `.scrutoscope-status-500`, `.scrutoscope-cache-pill`, `.scrutoscope-must-pills`, `.scrutoscope-redlist-badge`, `.scrutoscope-ai-tokens-badge`.
+
 ## [1.6.1] - 2026-08-13
 
 ### Fixed
