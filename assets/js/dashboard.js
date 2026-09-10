@@ -1346,7 +1346,7 @@
 	function initFrontendProfilingControls() {
 		var isOn = !! scrutoscopeAdmin.frontendProfiling;
 
-		var html = '<div class="scrutoscope-qp-controls">';
+		var html = '<div class="scrutoscope-fe-controls">';
 		html += '<div class="scrutoscope-qp-header">';
 		html += '<h3>' + __( 'Frontend Performance', 'scrutoscope' ) + ' <span class="scrutoscope-qp-badge">' + __( 'Experimental', 'scrutoscope' ) + '</span></h3>';
 		html += '<label class="scrutoscope-switch">';
@@ -1366,7 +1366,7 @@
 
 		html += '</div>';
 
-		$( '.scrutoscope-bg-controls' ).after( html );
+		$( '.scrutoscope-qp-controls' ).after( html );
 		$( '#scrutoscope-fe-toggle' ).on( 'change', toggleFrontendProfiling );
 	}
 
@@ -1411,7 +1411,7 @@
 		html += '</div></div>';
 		html += '</div>';
 
-		$( '.scrutoscope-qp-controls' ).after( html );
+		$( '.scrutoscope-fe-controls' ).after( html );
 	}
 
 	// One-time, dismissable nudge on the dashboard home when the MU plugin is

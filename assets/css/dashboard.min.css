@@ -1039,7 +1039,8 @@
 
 /* ----- Query profiling controls ----- */
 
-.scrutoscope-qp-controls {
+.scrutoscope-qp-controls,
+.scrutoscope-fe-controls {
 	background: #fff;
 	border: 1px solid #c3c4c7;
 	border-left: 4px solid var(--wp-admin-theme-color, #2271b1);
@@ -3185,6 +3186,7 @@
 
 .scrutoscope-settings-card .scrutoscope-bg-controls,
 .scrutoscope-settings-card .scrutoscope-qp-controls,
+.scrutoscope-settings-card .scrutoscope-fe-controls,
 .scrutoscope-settings-card .scrutoscope-retention-controls,
 .scrutoscope-settings-card .scrutoscope-proxy-controls {
 	margin: 0;
