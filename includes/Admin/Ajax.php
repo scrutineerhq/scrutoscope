@@ -63,6 +63,7 @@ class Ajax {
 		'create_api_password',
 		'revoke_api_password',
 		'toggle_query_profiling',
+		'toggle_frontend_profiling',
 		'toggle_early_boot',
 		'toggle_lightweight_mode',
 		'toggle_profile_cron',
@@ -321,6 +322,27 @@ class Ajax {
 				'message' => $enabled
 					? __( 'Query profiling enabled. New captures will include SQL timing.', 'scrutoscope' )
 					: __( 'Query profiling disabled. New captures will skip SQL timing.', 'scrutoscope' ),
+			)
+		);
+	}
+
+	/**
+	 * Toggle the frontend performance experiment (RUM bridge).
+	 *
+	 * Opt-in and default off. When enabled, profiled requests get a tiny
+	 * inline collector that beacons browser timing aggregates (LCP, INP)
+	 * back to the same origin on pagehide.
+	 */
+	public static function toggle_frontend_profiling() {
+		$enabled = ! empty( $_POST['enabled'] );
+		update_option( \Scrutoscope\Profiler\Frontend::OPTION, $enabled, true );
+
+		wp_send_json_success(
+			array(
+				'enabled' => $enabled,
+				'message' => $enabled
+					? __( 'Frontend performance enabled. Profiled requests will collect browser timing (LCP, INP).', 'scrutoscope' )
+					: __( 'Frontend performance disabled. No browser timing will be collected.', 'scrutoscope' ),
 			)
 		);
 	}

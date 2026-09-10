@@ -837,7 +837,13 @@ class Profiler {
 			}
 
 			$profile_type = $this->is_background ? 'background' : 'session';
-			Storage::save_profile( $session_id, $report, $profile_type, (int) $response_status );
+			$profile_id   = Storage::save_profile( $session_id, $report, $profile_type, (int) $response_status );
+
+			// Link the frontend beacon token (if one was injected) to the
+			// saved row so browser aggregates can be merged in on arrival.
+			if ( $profile_id ) {
+				Frontend::link_token_to_profile( (int) $profile_id );
+			}
 		} catch ( \Throwable $e ) {
 			// Fail silently — never break the site.
 			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
@@ -2226,11 +2232,17 @@ class Profiler {
 			}
 		);
 
+		// Dependents graph + Interactivity API presence. Pure functions in
+		// ModuleGraph so they stay unit-testable without WordPress.
+		$modules       = ModuleGraph::add_dependents( $modules );
+		$interactivity = ModuleGraph::detect_interactivity( $modules );
+
 		return array(
-			'modules'    => $modules,
-			'count'      => count( $modules ),
-			'total_size' => $total_size,
-			'import_map' => $import_map,
+			'modules'           => $modules,
+			'count'             => count( $modules ),
+			'total_size'        => $total_size,
+			'import_map'        => $import_map,
+			'has_interactivity' => $interactivity['has_interactivity'],
 		);
 	}
 

@@ -383,6 +383,43 @@ class Storage {
 	}
 
 	/**
+	 * Merge top-level keys into a saved profile's profile_data.
+	 *
+	 * Used by the frontend beacon: browser aggregates arrive after the profile
+	 * row is written. Re-sanitizes the full payload so merged data gets the
+	 * same PII/URL treatment as data captured at save time.
+	 *
+	 * @param int   $profile_id  Profile row ID.
+	 * @param array $merge       Top-level keys to merge (overwrites on clash).
+	 * @return bool
+	 */
+	public static function merge_profile_data( $profile_id, $merge ) {
+		global $wpdb;
+
+		$profile = self::get_profile( $profile_id );
+		if ( null === $profile || ! is_array( $profile['profile_data'] ) || ! is_array( $merge ) ) {
+			return false;
+		}
+
+		$data = $profile['profile_data'];
+		foreach ( $merge as $key => $value ) {
+			$data[ $key ] = $value;
+		}
+
+		$data = self::sanitize_profile( $data );
+
+		$result = $wpdb->update(
+			self::table_name(),
+			array( 'profile_data' => gzcompress( wp_json_encode( $data ) ) ),
+			array( 'id' => $profile_id ),
+			array( '%s' ),
+			array( '%d' )
+		);
+
+		return ( false !== $result );
+	}
+
+	/**
 	 * Delete multiple profiles in a single query.
 	 *
 	 * @param int[] $ids  Array of profile IDs.

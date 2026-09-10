@@ -127,6 +127,7 @@ class Dashboard {
 				'diagnosticsFields'    => \Scrutoscope\Api\Diagnostics::get_enabled_fields(),
 				'diagnosticsOptIn'     => \Scrutoscope\Api\Diagnostics::OPT_IN_FIELDS,
 				'queryProfiling'       => scrutoscope_query_profiling_state(),
+				'frontendProfiling'    => (bool) get_option( \Scrutoscope\Profiler\Frontend::OPTION, false ),
 				'lightweightMode'      => (bool) get_option( 'scrutoscope_lightweight_mode', false ),
 				'profileCron'          => (bool) get_option( 'scrutoscope_profile_cron', false ),
 				'earlyBoot'            => array(

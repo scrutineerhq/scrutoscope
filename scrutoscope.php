@@ -271,6 +271,7 @@ function scrutoscope_admin_init() {
 
 	\Scrutoscope\Admin\Dashboard::register();
 	\Scrutoscope\Admin\Ajax::register();
+	\Scrutoscope\Profiler\Frontend::register();
 	\Scrutoscope\Profiler\Schema::maybe_upgrade_table();
 	\Scrutoscope\Api\RestApi::register();
 	\Scrutoscope\Api\ApplicationPassword::register();
