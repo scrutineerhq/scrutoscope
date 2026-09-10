@@ -22,14 +22,36 @@ defined( 'ABSPATH' ) || exit;
 class ModuleGraph {
 
 	/**
+	 * Normalize a script-module ID to a string handle.
+	 *
+	 * WordPress 6.8+ reports dependencies as `array( 'id' => ..., 'import' =>
+	 * 'static'|'dynamic' )` entries instead of plain strings. This helper
+	 * accepts either shape and returns the string ID, or '' when the value
+	 * carries no usable ID.
+	 *
+	 * @param mixed $raw  String ID or array with an 'id' key.
+	 * @return string
+	 */
+	public static function normalize_id( $raw ) {
+		if ( is_string( $raw ) ) {
+			return $raw;
+		}
+		if ( is_array( $raw ) && isset( $raw['id'] ) && is_string( $raw['id'] ) ) {
+			return $raw['id'];
+		}
+		return '';
+	}
+
+	/**
 	 * Attach a `dependents` list to each module by inverting `deps` edges.
 	 *
 	 * Dep IDs naming modules outside the inventory are ignored — they may be
 	 * registered but not enqueued on this request, and linking them would
 	 * fabricate graph nodes. Self-edges are dropped.
 	 *
-	 * @param array $modules  Module list; each entry needs `handle` (string)
-	 *                        and optionally `deps` (array of handles).
+	 * @param array $modules  Module list; each entry needs `handle` (string
+	 *                        or array with 'id') and optionally `deps`
+	 *                        (array of handles, each string or array with 'id').
 	 * @return array  Same list with `dependents` (sorted array of handles) added.
 	 */
 	public static function add_dependents( $modules ) {
@@ -39,19 +61,20 @@ class ModuleGraph {
 
 		$known = array();
 		foreach ( $modules as $i => $module ) {
-			if ( isset( $module['handle'] ) && '' !== $module['handle'] ) {
-				$known[ (string) $module['handle'] ] = $i;
+			$handle = isset( $module['handle'] ) ? self::normalize_id( $module['handle'] ) : '';
+			if ( '' !== $handle ) {
+				$known[ $handle ] = $i;
 			}
 		}
 
 		$dependents = array_fill( 0, count( $modules ), array() );
 
 		foreach ( $modules as $i => $module ) {
-			$handle = isset( $module['handle'] ) ? (string) $module['handle'] : '';
+			$handle = isset( $module['handle'] ) ? self::normalize_id( $module['handle'] ) : '';
 			$deps   = isset( $module['deps'] ) && is_array( $module['deps'] ) ? $module['deps'] : array();
 
 			foreach ( $deps as $dep ) {
-				$dep = (string) $dep;
+				$dep = self::normalize_id( $dep );
 				if ( '' === $dep || $dep === $handle ) {
 					continue;
 				}
@@ -85,7 +108,7 @@ class ModuleGraph {
 
 		if ( is_array( $modules ) ) {
 			foreach ( $modules as $module ) {
-				$handle = isset( $module['handle'] ) ? (string) $module['handle'] : '';
+				$handle = isset( $module['handle'] ) ? self::normalize_id( $module['handle'] ) : '';
 				if ( '@wordpress/interactivity' === $handle || 0 === strpos( $handle, '@wordpress/interactivity-' ) ) {
 					$has = true;
 					break;

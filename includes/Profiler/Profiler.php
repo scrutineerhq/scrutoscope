@@ -2141,8 +2141,10 @@ class Profiler {
 				if ( is_array( $marked ) && ! empty( $marked ) ) {
 					$abspath = wp_normalize_path( ABSPATH );
 					foreach ( $marked as $id ) {
-						// ID can be string or array with 'id' key depending on WP version.
-						$handle = is_array( $id ) && isset( $id['id'] ) ? $id['id'] : (string) $id;
+						// get_queue() returns string IDs on WP 7.x; older shims may
+						// return array( 'id' => ... ). Normalize through ModuleGraph
+						// so both shapes behave identically.
+						$handle = ModuleGraph::normalize_id( $id );
 						if ( '' === $handle ) {
 							continue;
 						}
