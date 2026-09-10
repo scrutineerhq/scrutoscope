@@ -33,7 +33,7 @@ Based on Aug 9-10 panel review `your_files/scrutoscope-panel-review-2026-08-09/`
 ## M8 — v1.7 SHOULD
 
 - [ ] **#9 Playground Blueprint**: functional replica only, heavy caveats UX. Calls out missing drop-ins (object-cache.php, advanced-cache.php), mu-plugins, non-wp.org plugins (GitHub/private/commercial). No auto-filter — user decides. WASM/PHP-ext same-arch goal, scale not reproduced, setup may need keys. Blueprint = wpVersion + active_plugins slug list + Scrutoscope active. No content/users/keys. UX must let user review before export.
-- [ ] **#4b Frontend RUM bridge**: core scope not adjacent product, opt-in checkbox default off in Experiments/Settings, only active during actual poll (not every page load). Light async `performance.getEntriesByType('largest-contentful-paint')` + INP tethered to profile ID as profile_data.rum. Local-only, no external POST, no schema bloat — 2 extra fields. Same pattern as query profiling toggle.
+- [x] **#4b Frontend RUM bridge** (implemented in 1.7, Sep 2026): opt-in toggle default off (Settings → Profiling → Frontend Performance, "Experimental" badge). Injects only during an actual profiling poll via `wp_footer`; never on ordinary page loads. Inline vanilla-JS collector observes LCP + max interaction duration (INP approximation) with PerformanceObserver and beacons aggregates to same-origin `admin-ajax.php` on `pagehide` (Blob body so PHP parses it; fetch+keepalive fallback). Correlation via single-use 128-bit UUID token (15-min TTL) bound to the profiled request — token→profile link written at finalize, beacon merges into `profile_data.rum` via new `Storage::merge_profile_data()`; early-arriving beacons stashed in a 5-min pending transient. Local-only, no external POST. Beacon has no nonce by design: auth is the token + HMAC profiling-cookie binding for session profiling. `watch()` per-block timing NOT measured — client reports only `interactivity.runtime_detected`; needs lab verification against WP 7.1 runtime.
 
 ## M9 — v1.8 SHOULD
 
@@ -41,7 +41,7 @@ Based on Aug 9-10 panel review `your_files/scrutoscope-panel-review-2026-08-09/`
 
 ## M10 — v1.9 SHOULD early mover for WP 7.1
 
-- [ ] **#19+5 Module graph + Interactivity store cost**: lab flip lab.scrutoscope.dev between 7.0.2 and 7.1 Beta 3 by swapping nginx webroots — no redeploy. Import-map `modules → dependents` visual, Script Modules inventory extension, `watch()` cost per block in iframed editor. Early mover if 7.1 final lands Aug 19ish — press story, zero PII. No bus factor increase. Zero 2.0 anchoring — stays in 1.x until major actually required per WP versioning 1.9→2.0.
+- [x] **#19 Module graph** (implemented in 1.7, Sep 2026): pure `Profiler\ModuleGraph` inverts `deps` edges into per-module `dependents` (unknown deps ignored, self-edges dropped, sorted+deduped), wired into `Profiler::get_script_modules()`; Assets tab shows a Dependents column with count badge. Interactivity detection emits `has_interactivity` in the module payload (dashboard already anticipated the field). **#5 Interactivity watch() cost per block**: NOT done — needs lab verification against the real WP 7.1 Interactivity runtime before any wrapping is written; client currently reports only whether the runtime loaded. Lab: flip lab.scrutoscope.dev between 7.0.2 and 7.1.1, confirm `@wordpress/interactivity` module presence + `wp.interactivity` store API shape.
 
 ## Explicit CUTs (do not build — revisit only with explicit discussion)
 
