@@ -203,6 +203,7 @@
 
 		initBackgroundControls();
 		initQueryProfilingControls();
+		initFrontendProfilingControls();
 		initEarlyBootControls();
 		initEarlyBootBanner();
 		initLightweightControls();
@@ -1330,6 +1331,50 @@
 
 		$.post( scrutoscopeAdmin.ajaxUrl, {
 			action:  'scrutoscope_toggle_query_profiling',
+			nonce:   scrutoscopeAdmin.nonce,
+			enabled: enabled ? 1 : 0
+		}, function( response ) {
+			if ( response.success ) {
+				showNotice( response.data.message, 'success' );
+			}
+		} );
+	}
+
+	// Frontend performance experiment — opt-in RUM bridge. A tiny inline
+	// collector runs during profiling polls only and beacons browser timing
+	// aggregates (LCP, INP) to the same origin on pagehide.
+	function initFrontendProfilingControls() {
+		var isOn = !! scrutoscopeAdmin.frontendProfiling;
+
+		var html = '<div class="scrutoscope-qp-controls">';
+		html += '<div class="scrutoscope-qp-header">';
+		html += '<h3>' + __( 'Frontend Performance', 'scrutoscope' ) + ' <span class="scrutoscope-qp-badge">' + __( 'Experimental', 'scrutoscope' ) + '</span></h3>';
+		html += '<label class="scrutoscope-switch">';
+		html += '<input type="checkbox" id="scrutoscope-fe-toggle" aria-label="' + esc( __( 'Enable frontend performance collection', 'scrutoscope' ) ) + '"' + ( isOn ? ' checked' : '' ) + '>';
+		html += '<span class="scrutoscope-switch-slider"></span>';
+		html += '</label>';
+		html += '</div>';
+
+		html += '<p class="scrutoscope-qp-desc">';
+		html += __( 'Collect browser timing (LCP, INP) during profiling polls and attach it to the matching server profile. Local only — no external requests.', 'scrutoscope' );
+		html += '</p>';
+
+		html += '<details class="scrutoscope-term">';
+		html += '<summary>' + __( 'What is collected', 'scrutoscope' ) + '</summary>';
+		html += __( 'LCP (Largest Contentful Paint) is when the main content finished rendering. INP (max observed interaction latency) approximates Interaction to Next Paint. Only these millisecond aggregates leave the browser — no URLs, no cookies, no user data. Per-block Interactivity API watch() timing is not measured yet.', 'scrutoscope' );
+		html += '</details>';
+
+		html += '</div>';
+
+		$( '.scrutoscope-bg-controls' ).after( html );
+		$( '#scrutoscope-fe-toggle' ).on( 'change', toggleFrontendProfiling );
+	}
+
+	function toggleFrontendProfiling() {
+		var enabled = $( '#scrutoscope-fe-toggle' ).is( ':checked' );
+
+		$.post( scrutoscopeAdmin.ajaxUrl, {
+			action:  'scrutoscope_toggle_frontend_profiling',
 			nonce:   scrutoscopeAdmin.nonce,
 			enabled: enabled ? 1 : 0
 		}, function( response ) {
@@ -2689,7 +2734,7 @@ function renderGroupedTable( groups ) {
 		var assetModuleCount = ( assets.counts && assets.counts.modules ) ? assets.counts.modules : ( data.script_modules && data.script_modules.count ? data.script_modules.count : 0 );
 		if ( ( assets.counts && ( ( assets.counts.scripts || 0 ) + ( assets.counts.styles || 0 ) + assetModuleCount ) > 0 ) || assetModuleCount > 0 ) {
 			html += '<div class="scrutoscope-tab-content" id="scrutoscope-tab-assets" style="display:none">';
-			html += renderAssetsTab( assets, data.script_modules );
+			html += renderAssetsTab( assets, data.script_modules, data.interactivity );
 			html += '</div>';
 		}
 
@@ -2721,7 +2766,7 @@ function renderGroupedTable( groups ) {
 
 		// Tab: Metadata.
 		html += '<div class="scrutoscope-tab-content" id="scrutoscope-tab-metadata" style="display:none">';
-		html += renderMetadata( request, summary, envHealth );
+		html += renderMetadata( request, summary, envHealth, data.rum );
 		html += renderDevSignals( data.dev_signals || [] );
 		html += renderBootPhases( data.boot_phases || [] );
 		html += '</div>';
@@ -3412,7 +3457,7 @@ function renderGroupedTable( groups ) {
 	/*  Enqueued Assets tab                                                */
 	/* ------------------------------------------------------------------ */
 
-	function renderAssetsTab( assets, scriptModulesData ) {
+	function renderAssetsTab( assets, scriptModulesData, interactivity ) {
 		var scripts   = assets.scripts || [];
 		var styles    = assets.styles || [];
 		var totalSize = assets.total_size || 0;
@@ -3466,6 +3511,10 @@ function renderGroupedTable( groups ) {
 				} else {
 					html += '<p class="description" style="margin:8px 0 0 0;">' + __( 'Interactivity API present.', 'scrutoscope' ) + '</p>';
 				}
+				// Beacon-reported signal: was the runtime actually loaded in the browser?
+				if ( interactivity && interactivity.runtime_detected ) {
+					html += '<p class="description" style="margin:8px 0 0 0;">' + __( 'Interactivity runtime active in the browser during this profile.', 'scrutoscope' ) + '</p>';
+				}
 			}
 		} else {
 			var hasInteractivityEmpty = assets.has_interactivity || ( scriptModulesData && scriptModulesData.has_interactivity );
@@ -3508,6 +3557,7 @@ function renderGroupedTable( groups ) {
 		html += '<th>' + __( 'Location', 'scrutoscope' ) + '</th>';
 		html += '<th>' + __( 'Fetchpriority', 'scrutoscope' ) + '</th>';
 		html += '<th>' + __( 'Dependencies', 'scrutoscope' ) + '</th>';
+		html += '<th>' + __( 'Dependents', 'scrutoscope' ) + '</th>';
 		html += sortableHeader( tableId, 'version', __( 'Version', 'scrutoscope' ), 'string' );
 		html += '</tr></thead><tbody>';
 
@@ -3544,6 +3594,8 @@ function renderGroupedTable( groups ) {
 			html += '<td>' + ( a.location ? esc( a.location ) : '—' ) + '</td>';
 			html += '<td>' + ( a.fetchpriority ? '<code>' + esc( a.fetchpriority ) + '</code>' : '—' ) + '</td>';
 			html += '<td>' + ( moduleDeps.length > 0 ? '<code>' + esc( moduleDeps.join( ', ' ) ) + '</code>' : '—' ) + '</td>';
+			var moduleDependents = Array.isArray( a.dependents ) ? a.dependents : [];
+			html += '<td>' + ( moduleDependents.length > 0 ? '<span class="scrutoscope-badge">' + moduleDependents.length + '</span> <code>' + esc( moduleDependents.join( ', ' ) ) + '</code>' : '—' ) + '</td>';
 			html += '<td>' + ( a.version ? '<code>' + esc( a.version ) + '</code>' : '—' ) + '</td>';
 			html += '</tr>';
 		}
@@ -3898,7 +3950,7 @@ function renderGroupedTable( groups ) {
 		return html;
 	}
 
-	function renderMetadata( request, summary, envHealth ) {
+	function renderMetadata( request, summary, envHealth, rum ) {
 		var memPeak = summary.memory_peak || request.memory_peak || 0;
 		var memAlloc = summary.memory_allocated || 0;
 		var html = '';
@@ -3923,6 +3975,18 @@ function renderGroupedTable( groups ) {
 		html += '<tr><td>' + __( 'Sources Identified', 'scrutoscope' ) + '</td><td>' + ( summary.source_count || 0 ) + '</td></tr>';
 		if ( summary.asset_count ) {
 			html += '<tr><td>' + __( 'Enqueued Assets', 'scrutoscope' ) + '</td><td>' + summary.asset_count + ( summary.asset_total_size ? ' (' + formatBytes( summary.asset_total_size ) + ')' : '' ) + '</td></tr>';
+		}
+		// Frontend experiment: browser timing aggregates merged from the beacon.
+		if ( rum && ( rum.lcp_ms > 0 || rum.inp_ms > 0 ) ) {
+			var rumDetail = '';
+			if ( rum.lcp_ms > 0 ) {
+				rumDetail += __( 'LCP', 'scrutoscope' ) + ' ' + rum.lcp_ms + ' ms';
+			}
+			if ( rum.inp_ms > 0 ) {
+				if ( rumDetail ) { rumDetail += ', '; }
+				rumDetail += __( 'INP (max)', 'scrutoscope' ) + ' ' + rum.inp_ms + ' ms';
+			}
+			html += '<tr><td>' + __( 'Browser Timing', 'scrutoscope' ) + '</td><td>' + esc( rumDetail ) + '</td></tr>';
 		}
 		// MUST #2 cache deepening.
 		if ( 'cache_get_count' in summary ) {
