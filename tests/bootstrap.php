@@ -112,3 +112,5 @@ require_once __DIR__ . '/../includes/Api/Prompt.php';
 require_once __DIR__ . '/../includes/Profiler/StorageRouteAggregates.php';
 require_once __DIR__ . '/../includes/Profiler/Schema.php';
 require_once __DIR__ . '/../includes/Profiler/Cleanup.php';
+require_once __DIR__ . '/../includes/Profiler/ModuleGraph.php';
+require_once __DIR__ . '/../includes/Profiler/Frontend.php';
