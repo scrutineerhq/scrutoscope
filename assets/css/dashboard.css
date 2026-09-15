@@ -896,6 +896,37 @@
 	border: 1px dashed #c3c4c7;
 }
 
+/* ----- RUM Pill ----- */
+
+.scrutoscope-rum-pill {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 10px;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 1.4;
+	white-space: nowrap;
+	margin-left: 4px;
+}
+
+.rum-good {
+	background: #e6f4ea;
+	color: #137333;
+	border: 1px solid #a8dab5;
+}
+
+.rum-ni {
+	background: #fef7e0;
+	color: #b06000;
+	border: 1px solid #f5d67b;
+}
+
+.rum-poor {
+	background: #fce8e6;
+	color: #a50e0e;
+	border: 1px solid #f5a3a3;
+}
+
 /* ----- Polling Indicator ----- */
 
 .scrutoscope-polling {

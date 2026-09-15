@@ -185,6 +185,37 @@
 		return '<span class="scrutoscope-role-pill ' + cfg.cls + '">' + esc( cfg.label ) + '</span>';
 	}
 
+	/**
+	 * RUM pill for the profile header. Shows LCP (and INP when present),
+	 * color-coded to Core Web Vitals bands: LCP good <= 2500ms / poor > 4000ms,
+	 * INP good <= 200ms / poor > 500ms. Empty when no browser timing exists.
+	 */
+	function rumPill( rum ) {
+		if ( ! rum || ( ! ( rum.lcp_ms > 0 ) && ! ( rum.inp_ms > 0 ) ) ) {
+			return '';
+		}
+		var band  = 'good';
+		var parts = [];
+		if ( rum.lcp_ms > 0 ) {
+			parts.push( 'LCP ' + rum.lcp_ms + ' ms' );
+			if ( rum.lcp_ms > 4000 ) {
+				band = 'poor';
+			} else if ( rum.lcp_ms > 2500 && band !== 'poor' ) {
+				band = 'ni';
+			}
+		}
+		if ( rum.inp_ms > 0 ) {
+			parts.push( 'INP ' + rum.inp_ms + ' ms' );
+			if ( rum.inp_ms > 500 ) {
+				band = 'poor';
+			} else if ( rum.inp_ms > 200 && band !== 'poor' ) {
+				band = 'ni';
+			}
+		}
+		var rating = band === 'good' ? 'good' : ( band === 'ni' ? 'needs improvement' : 'poor' );
+		return '<span class="scrutoscope-rum-pill rum-' + band + '" title="' + esc( parts.join( ', ' ) + ' (' + rating + ' per Core Web Vitals)' ) + '">' + esc( parts.join( ' · ' ) ) + '</span>';
+	}
+
 	/* ------------------------------------------------------------------ */
 	/*  Init                                                               */
 	/* ------------------------------------------------------------------ */
@@ -2592,12 +2623,12 @@ function renderGroupedTable( groups ) {
 			}
 		}
 
-		// Header with role pill.
+		// Header with role pill + RUM pill.
 		var headerLabel = esc( request.method ) + ' ' + esc( stripDomain( request.url ) );
 		if ( request.ajax_action ) {
-			headerLabel = esc( request.method ) + ' ajax:' + esc( request.ajax_action ) + ' ' + rolePill( request.user_role );
+			headerLabel = esc( request.method ) + ' ajax:' + esc( request.ajax_action ) + ' ' + rolePill( request.user_role ) + ' ' + rumPill( data.rum );
 		} else {
-			headerLabel += ' ' + rolePill( request.user_role );
+			headerLabel += ' ' + rolePill( request.user_role ) + ' ' + rumPill( data.rum );
 		}
 		html += '<div class="scrutoscope-detail-header">';
 		html += '<h3>' + headerLabel + '</h3>';
