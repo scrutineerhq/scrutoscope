@@ -69,7 +69,21 @@ if ( ! function_exists( 'rest_url' ) ) {
 }
 if ( ! function_exists( 'get_option' ) ) {
 	function get_option( $name, $default = false ) {
-		return $default;
+		// Test-controlled store. Empty by default so existing tests keep
+		// seeing $default; SecretsTest populates it via update_option().
+		$store = isset( $GLOBALS['scrutoscope_test_options'] ) && is_array( $GLOBALS['scrutoscope_test_options'] )
+			? $GLOBALS['scrutoscope_test_options']
+			: array();
+		return array_key_exists( $name, $store ) ? $store[ $name ] : $default;
+	}
+}
+if ( ! function_exists( 'update_option' ) ) {
+	function update_option( $name, $value, $autoload = null ) {
+		if ( ! isset( $GLOBALS['scrutoscope_test_options'] ) || ! is_array( $GLOBALS['scrutoscope_test_options'] ) ) {
+			$GLOBALS['scrutoscope_test_options'] = array();
+		}
+		$GLOBALS['scrutoscope_test_options'][ $name ] = $value;
+		return true;
 	}
 }
 if ( ! function_exists( 'get_bloginfo' ) ) {

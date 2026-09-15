@@ -170,6 +170,20 @@ function scrutoscope_boot_profiler() {
 add_action( 'plugins_loaded', 'scrutoscope_boot_profiler', 0 );
 
 /**
+ * Record Secrets API lifecycle events.
+ *
+ * Hooked late on plugins_loaded so the Secrets API (feature plugin or core)
+ * has loaded its functions. Registration is gated on API presence: on sites
+ * without the API this is a no-op and nothing is stored.
+ */
+function scrutoscope_register_secret_events() {
+	if ( function_exists( 'wp_set_secret' ) ) {
+		add_action( 'wp_secret_changed', array( 'Scrutoscope\\Util\\Secrets', 'on_secret_changed' ), 10, 4 );
+	}
+}
+add_action( 'plugins_loaded', 'scrutoscope_register_secret_events', 20 );
+
+/**
  * Handle session activation tokens on `init`.
  */
 function scrutoscope_handle_activation() {

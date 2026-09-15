@@ -841,10 +841,25 @@ class Storage {
 		$qt_a = self::sum_query_time( isset( $a['profile_data']['queries'] ) ? $a['profile_data']['queries'] : array() );
 		$qt_b = self::sum_query_time( isset( $b['profile_data']['queries'] ) ? $b['profile_data']['queries'] : array() );
 
+		// Secret lifecycle events between the two captures, correlated with
+		// the profile window. Reads the live event log; empty when the
+		// Secrets API is absent or nothing changed in the window.
+		// captured_at is site-local time; the converter goes through the
+		// site timezone so the window matches the Unix event timestamps.
+		$secret_changes = array();
+		if ( class_exists( 'Scrutoscope\\Util\\Secrets' ) ) {
+			$ts_a = isset( $a['captured_at'] ) ? \Scrutoscope\Util\Secrets::captured_at_to_unix( $a['captured_at'] ) : false;
+			$ts_b = isset( $b['captured_at'] ) ? \Scrutoscope\Util\Secrets::captured_at_to_unix( $b['captured_at'] ) : false;
+			if ( false !== $ts_a && false !== $ts_b ) {
+				$secret_changes = \Scrutoscope\Util\Secrets::get_changes_between( $ts_a, $ts_b );
+			}
+		}
+
 		return array(
-			'a'     => $a,
-			'b'     => $b,
-			'delta' => array(
+			'a'              => $a,
+			'b'              => $b,
+			'secret_changes' => $secret_changes,
+			'delta'          => array(
 				'duration_ns'           => $dur_b - $dur_a,
 				'duration_a_ns'         => $dur_a,
 				'duration_b_ns'         => $dur_b,

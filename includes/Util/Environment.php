@@ -160,6 +160,7 @@ class Environment {
 			'opcache'      => self::get_opcache_info(),
 			'jit'          => self::get_jit_info(),
 			'object_cache' => self::detect_object_cache(),
+			'secrets'      => class_exists( '\\Scrutoscope\\Util\\Secrets' ) ? \Scrutoscope\Util\Secrets::get_snapshot() : array( 'available' => false ),
 		);
 	}
 

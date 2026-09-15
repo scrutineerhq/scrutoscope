@@ -2528,7 +2528,7 @@ function renderGroupedTable( groups ) {
 				traceShown    = 0;
 				// Reset timeline state.
 				timelineLoaded = false;
-				renderProfileDetail( response.data.profile );
+				renderProfileDetail( response.data.profile, response.data.secret_events );
 				showDetailView();
 			} else {
 				showNotice( response.data.message || scrutoscopeAdmin.i18n.error, 'error' );
@@ -2561,7 +2561,7 @@ function renderGroupedTable( groups ) {
 		timelineLoaded = true;
 	}
 
-	function renderProfileDetail( profile ) {
+	function renderProfileDetail( profile, secretEvents ) {
 		var data         = profile.profile_data || {};
 		var summary      = data.summary || {};
 		var sources      = data.sources || [];
@@ -2649,9 +2649,12 @@ function renderGroupedTable( groups ) {
 		html += '</div>';
 
 		// Environment health pills — always visible.
-		if ( envHealth && ( envHealth.opcache || envHealth.jit || envHealth.object_cache ) ) {
+		if ( envHealth && ( envHealth.opcache || envHealth.jit || envHealth.object_cache || ( envHealth.secrets && envHealth.secrets.available ) ) ) {
 			html += formatEnvHealthPills( envHealth );
 		}
+
+		// Secrets subsection — inventory, keyring label, recent changes.
+		html += renderSecretsSection( envHealth.secrets || {}, secretEvents || [] );
 
 		// MUST pills: cache hit-rate, option writes, AI tokens, http red-list (D51-D53).
 		html += renderMustSummaryPills( summary, data.http_red_list || summary.http_red_list || {}, data.action_scheduler || summary.action_scheduler || {} );
@@ -3779,7 +3782,7 @@ function renderGroupedTable( groups ) {
 	/* ------------------------------------------------------------------ */
 
 	function formatEnvHealthPills( env ) {
-		if ( ! env || ( ! env.opcache && ! env.jit && ! env.object_cache ) ) {
+		if ( ! env || ( ! env.opcache && ! env.jit && ! env.object_cache && ! ( env.secrets && env.secrets.available ) ) ) {
 			// Try legacy location (request.env_health or top-level)
 			return '';
 		}
@@ -3852,8 +3855,150 @@ function renderGroupedTable( groups ) {
 			html += '<span class="scrutoscope-options-caution"> ' + __( 'No persistent object cache — consider Redis/Memcached', 'scrutoscope' ) + '</span>';
 		}
 
+		// Secrets pill — only when the Secrets API was detected at capture.
+		// Storage cost only; values and fingerprints are never collected.
+		var sec = env.secrets || {};
+		if ( sec.available ) {
+			if ( sec.provider_error ) {
+				// Backend failed closed — say so instead of showing a zero count.
+				html += '<span class="scrutoscope-options-warning">⚠ ' + esc( __( 'Secrets provider unreachable', 'scrutoscope' ) ) + '</span>';
+			} else {
+				var secCount = sec.count || 0;
+				var secLabel = 'Secrets: ' + secCount;
+				if ( sec.total_bytes ) {
+					secLabel += ' (' + formatBytes( sec.total_bytes ) + ')';
+				}
+				html += '<span class="scrutoscope-autoload-badge autoload-on"';
+				html += ' title="' + esc( __( 'Secrets API detected — ciphertext storage cost only, values never collected', 'scrutoscope' ) ) + '"';
+				html += '>' + esc( secLabel ) + '</span>';
+				var secOversized = 0;
+				( sec.secrets || [] ).forEach( function( entry ) {
+					if ( entry.oversized ) {
+						secOversized++;
+					}
+				} );
+				if ( secOversized > 0 ) {
+					html += '<span class="scrutoscope-options-warning">⚠ ' + sprintf( __( '%d secret(s) over 100KB — likely blobs, not credentials', 'scrutoscope' ), secOversized ) + '</span>';
+				}
+			}
+		}
+
 		html += '</div>';
 		return html;
+	}
+
+	/**
+	 * Secrets subsection: inventory table, keyring label, recent changes.
+	 *
+	 * @param {object} secrets Secrets snapshot from env_health (may be unavailable).
+	 * @param {Array}  events  Recent lifecycle events, newest first.
+	 * @return {string} HTML, or empty when the Secrets API was not detected.
+	 */
+	function renderSecretsSection( secrets, events ) {
+		secrets = secrets || {};
+		events = events || [];
+		if ( ! secrets.available ) {
+			return '';
+		}
+
+		var html = '<div class="scrutoscope-secrets-section" style="margin:14px 0;">';
+		html += '<h4 style="margin:0 0 8px;">' + __( 'Secrets', 'scrutoscope' ) + '</h4>';
+
+		// Keyring label — one line: default vs drop-in.
+		var keyring = secrets.keyring || {};
+		if ( keyring.label ) {
+			html += '<p class="scrutoscope-muted" style="margin:0 0 8px;">' + esc( keyring.label ) + '</p>';
+			if ( keyring.fail_closed ) {
+				html += '<p class="scrutoscope-muted" style="margin:0 0 8px;">' + esc( keyring.fail_closed ) + '</p>';
+			}
+		}
+
+		// Provider error — the backend failed closed. Say so explicitly rather
+		// than rendering an empty inventory as if nothing were stored.
+		if ( secrets.provider_error ) {
+			html += '<p class="scrutoscope-options-warning">⚠ ' + esc( __( 'Secrets API detected, but the provider is unreachable — reads failed closed.', 'scrutoscope' ) );
+			var secErrDetail = secrets.error_message || secrets.error_code || '';
+			if ( secErrDetail ) {
+				html += ' ' + esc( secErrDetail );
+			}
+			html += '</p>';
+			html += '</div>';
+			return html;
+		}
+
+		// Inventory: name / namespace / ciphertext size / version slots.
+		var entries = secrets.secrets || [];
+		if ( entries.length > 0 ) {
+			html += '<table class="scrutoscope-source-table widefat">';
+			html += '<thead><tr><th>' + __( 'Secret', 'scrutoscope' ) + '</th><th>' + __( 'Namespace', 'scrutoscope' ) + '</th><th class="numeric">' + __( 'Size', 'scrutoscope' ) + '</th><th class="numeric">' + __( 'Versions', 'scrutoscope' ) + '</th></tr></thead>';
+			html += '<tbody>';
+			entries.forEach( function( entry ) {
+				html += '<tr>';
+				html += '<td><code>' + esc( entry.name || '' ) + '</code></td>';
+				html += '<td>' + esc( entry.namespace || '—' ) + '</td>';
+				html += '<td class="numeric">' + ( entry.size_bytes !== null && entry.size_bytes !== undefined ? esc( formatBytes( entry.size_bytes ) ) : '<span class="scrutoscope-muted">' + esc( __( 'n/a', 'scrutoscope' ) ) + '</span>' ) + '</td>';
+				html += '<td class="numeric">' + esc( String( entry.versions || 1 ) ) + '</td>';
+				html += '</tr>';
+				if ( entry.oversized ) {
+					html += '<tr><td colspan="4"><span class="scrutoscope-options-warning">⚠ ' + sprintf( __( '%s is over 100KB — likely a blob, not a credential', 'scrutoscope' ), entry.name || '' ) + '</span></td></tr>';
+				}
+			} );
+			html += '</tbody></table>';
+		} else {
+			html += '<p class="scrutoscope-muted">' + __( 'No secrets stored.', 'scrutoscope' ) + '</p>';
+		}
+
+		// Recent changes — lifecycle events from wp_secret_changed.
+		if ( events.length > 0 ) {
+			html += '<h4 style="margin:12px 0 8px;">' + __( 'Recent changes', 'scrutoscope' ) + '</h4>';
+			html += '<table class="scrutoscope-source-table widefat">';
+			html += '<thead><tr><th>' + __( 'Secret', 'scrutoscope' ) + '</th><th>' + __( 'Change', 'scrutoscope' ) + '</th><th>' + __( 'Actor', 'scrutoscope' ) + '</th><th>' + __( 'When', 'scrutoscope' ) + '</th></tr></thead>';
+			html += '<tbody>';
+			events.forEach( function( ev ) {
+				html += '<tr>';
+				html += '<td><code>' + esc( ev.name || '' ) + '</code></td>';
+				html += '<td>' + esc( ev.action || '' ) + '</td>';
+				html += '<td>' + esc( formatSecretActor( ev.actor_id ) ) + '</td>';
+				html += '<td>' + esc( formatSecretEventTime( ev.ts ) ) + '</td>';
+				html += '</tr>';
+			} );
+			html += '</tbody></table>';
+		}
+
+		html += '</div>';
+		return html;
+	}
+
+	/**
+	 * Format a secret-event actor id for display.
+	 *
+	 * @param {number} actorId User id, or 0 for non-user contexts (CLI, cron).
+	 * @return {string}
+	 */
+	function formatSecretActor( actorId ) {
+		actorId = parseInt( actorId, 10 ) || 0;
+		if ( 0 === actorId ) {
+			return __( 'system', 'scrutoscope' );
+		}
+		return 'user #' + actorId;
+	}
+
+	/**
+	 * Format a secret-event unix timestamp for display.
+	 *
+	 * @param {number} ts Unix timestamp.
+	 * @return {string}
+	 */
+	function formatSecretEventTime( ts ) {
+		ts = parseInt( ts, 10 ) || 0;
+		if ( ! ts ) {
+			return '';
+		}
+		try {
+			return new Date( ts * 1000 ).toLocaleString();
+		} catch ( e ) {
+			return String( ts );
+		}
 	}
 
 	function renderMustSummaryPills( summary, redList, asHealth ) {
@@ -6033,6 +6178,26 @@ function renderGroupedTable( groups ) {
 
 		html += '</tbody></table>';
 
+		// Secret changes between the two captures, correlated with the
+		// profile window.
+		var secretChanges = comparison.secret_changes || [];
+		if ( secretChanges.length > 0 ) {
+			html += '<h3>' + __( 'Secret Changes Between Captures', 'scrutoscope' ) + '</h3>';
+			html += '<table class="scrutoscope-source-table scrutoscope-compare-table widefat">';
+			html += '<thead><tr><th>' + __( 'Secret', 'scrutoscope' ) + '</th><th>' + __( 'Change', 'scrutoscope' ) + '</th><th>' + __( 'Actor', 'scrutoscope' ) + '</th><th>' + __( 'When', 'scrutoscope' ) + '</th></tr></thead>';
+			html += '<tbody>';
+			for ( var sci = 0; sci < secretChanges.length; sci++ ) {
+				var scev = secretChanges[ sci ];
+				html += '<tr>';
+				html += '<td><code>' + esc( scev.name || '' ) + '</code></td>';
+				html += '<td>' + esc( scev.action || '' ) + '</td>';
+				html += '<td>' + esc( formatSecretActor( scev.actor_id ) ) + '</td>';
+				html += '<td>' + esc( formatSecretEventTime( scev.ts ) ) + '</td>';
+				html += '</tr>';
+			}
+			html += '</tbody></table>';
+		}
+
 		// Per-source breakdown.
 		var sources = delta.sources || {};
 		var sourceKeys = Object.keys( sources );
@@ -6975,6 +7140,7 @@ function renderGroupedTable( groups ) {
 		html += '<label><input type="checkbox" name="share_section" value="http_calls" checked> ' + __( 'HTTP Calls', 'scrutoscope' ) + '</label>';
 		html += '<label><input type="checkbox" name="share_section" value="autoloaded_options" checked> ' + __( 'Options', 'scrutoscope' ) + '</label>';
 		html += '<label><input type="checkbox" name="share_section" value="enqueued_assets" checked> ' + __( 'Assets', 'scrutoscope' ) + '</label>';
+		html += '<label><input type="checkbox" name="share_section" value="secrets"> ' + __( 'Secrets', 'scrutoscope' ) + '</label>';
 		html += '<label><input type="checkbox" name="share_section" value="diagnostics"> ' + __( 'Diagnostics', 'scrutoscope' ) + '</label>';
 		html += '</div></details>';
 
@@ -7139,6 +7305,18 @@ function renderGroupedTable( groups ) {
 			}
 			if ( sections.indexOf( 'enqueued_assets' ) !== -1 && profileData.enqueued_assets ) {
 				shareData.enqueued_assets = profileData.enqueued_assets;
+			}
+			if ( sections.indexOf( 'secrets' ) !== -1 ) {
+				// Inventory, keyring label, and recent events — names, sizes,
+				// warnings, lifecycle events. Values and fingerprints are
+				// never collected, so they cannot leak into shares.
+				var shareEnvHealth = profileData.env_health || {};
+				if ( shareEnvHealth.secrets && shareEnvHealth.secrets.available ) {
+					shareData.secrets = shareEnvHealth.secrets;
+				}
+				if ( response.data.secret_events && response.data.secret_events.length ) {
+					shareData.secret_events = response.data.secret_events;
+				}
 			}
 
 			if ( sections.indexOf( 'diagnostics' ) !== -1 ) {

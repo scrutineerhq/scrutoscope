@@ -539,7 +539,19 @@ class Ajax {
 			$profile['profile_data'] = Sanitizer::sanitize( $profile['profile_data'] );
 		}
 
-		wp_send_json_success( array( 'profile' => $profile ) );
+		// Latest Secrets API lifecycle events for the profile detail view.
+		// Names/actions only, per the secrets spec — safe for share/export.
+		$secret_events = array();
+		if ( class_exists( 'Scrutoscope\\Util\\Secrets' ) ) {
+			$secret_events = \Scrutoscope\Util\Secrets::get_recent_changes( 5 );
+		}
+
+		wp_send_json_success(
+			array(
+				'profile'       => $profile,
+				'secret_events' => $secret_events,
+			)
+		);
 	}
 
 	/**
