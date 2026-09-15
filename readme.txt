@@ -3,7 +3,7 @@ Contributors: kurtpayne
 Tags: performance, profiler, debug, speed, slow
 Requires at least: 7.0
 Tested up to: 7.1
-Stable tag: 1.6.2
+Stable tag: 1.7
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,17 @@ Debugging is rarely done with one tool. These free plugins pair well with Scruto
 Other tools often used alongside these (not WordPress plugins, all free and self-hosted): [Xdebug](https://xdebug.org/), [XHProf](https://www.php.net/manual/en/book.xhprof.php), [Clockwork](https://underground.works/clockwork/), and the [WP-CLI profile command](https://developer.wordpress.org/cli/commands/profile/).
 
 == Changelog ==
+
+= 1.7 =
+* New: Frontend performance experiment (opt-in) — beacon-based Real User Monitoring. Collects LCP and INP aggregates (INP is the maximum observed interaction duration, labeled honestly) plus Interactivity API runtime detection, sent via a single-use token beacon on pagehide. Millisecond aggregates only: no URLs, cookies, or user data leave the browser. Renders as a "Browser Timing" row in profile metadata.
+* New: Core Web Vitals pill in the profile detail header — LCP always, INP appended when nonzero, color-coded to CWV bands (good/poor: LCP 2500/4000ms, INP 200/500ms) with a tooltip rating.
+* New: Module graph / interactivity profiling — script module inventory with dependencies and Interactivity API detection.
+* New: `SCRUTOSCOPE_RUM_DEBUG` constant enables `[scrutoscope][rum]` console lines in the collector and error_log diagnostics on the beacon intake for troubleshooting delivery.
+* New: Complementary tools section in README and readme.txt — free plugins that pair well with Scrutoscope.
+* Fix: Array to string conversion in ModuleGraph on the WordPress 6.8+ dependency shape.
+* Fix: Duplicated settings blocks caused by a reused qp-controls anchor class.
+* Docs: REST API corrected to eight endpoints everywhere; `/v1/profiles` added to the README endpoint table and the agent prompt template (which also gained `/v1/regression` and `/v1/manifest`).
+* Tested up to WordPress 7.1.
 
 = 1.6.2 =
 * Fix: JIT badge now "JIT: ON — 0 buffer (off)" caution when opcache.jit=tracing but jit_buffer_size=0 (lab case), captures buffer_size even when enabled.

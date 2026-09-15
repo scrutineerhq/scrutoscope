@@ -5,6 +5,22 @@ All notable changes to Scrutoscope will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7] - 2026-09-15
+
+### Added
+- Frontend performance experiment (opt-in): beacon-based Real User Monitoring. Collects LCP and INP aggregates (INP is the maximum observed interaction duration, honestly labeled) plus Interactivity API runtime detection, sent via a single-use token beacon on pagehide. Millisecond aggregates only — no URLs, cookies, or user data leave the browser. Renders as a "Browser Timing" row in profile metadata.
+- Core Web Vitals pill in the profile detail header: LCP always, INP appended when nonzero, color-coded to CWV bands (good/poor thresholds: LCP 2500/4000ms, INP 200/500ms) with a tooltip rating.
+- Module graph / interactivity profiling: script module inventory with dependencies and Interactivity API detection.
+- `SCRUTOSCOPE_RUM_DEBUG` constant: `[scrutoscope][rum]` console lines in the collector and error_log diagnostics on the beacon intake for troubleshooting delivery.
+- Complementary tools section in README and readme.txt: free plugins that pair well with Scrutoscope.
+
+### Fixed
+- Array to string conversion in ModuleGraph on the WordPress 6.8+ dependency shape.
+- Duplicated settings blocks caused by a reused qp-controls anchor class.
+
+### Docs
+- REST API corrected to eight endpoints everywhere; `/v1/profiles` added to the README endpoint table and the agent prompt template (which also gained `/v1/regression` and `/v1/manifest`).
+
 ## [1.6.2] - 2026-08-16
 
 ### Fixed
