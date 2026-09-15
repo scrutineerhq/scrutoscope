@@ -36,7 +36,7 @@ The sample is a WooCommerce cart page with 12 active plugins and 544 ms of serve
 - Pin and annotate profiles with notes and tags.
 - Automatic retention with TTL plus per-route cap. Pinned profiles are exempt.
 - Cron inventory and on-demand cron profiling.
-- Seven read-only REST API endpoints for coding-agent workflows.
+- Eight read-only REST API endpoints for coding-agent workflows.
 - Send to Agent: one-click prompt with short-lived, read-only credentials.
 - Send to Support: zero-knowledge encrypted sharing through [scrutoscope.dev](https://scrutoscope.dev).
 - WP-CLI: `wp scrutoscope status|list|show|delete|export|clear|rebuild-stats|mu-plugin`.
@@ -85,7 +85,7 @@ Copy or symlink the `scrutoscope` directory into `wp-content/plugins/`.
 
 ## REST API
 
-Scrutoscope exposes seven read-only REST endpoints under `wp-json/scrutoscope/`:
+Scrutoscope exposes eight read-only REST endpoints under `wp-json/scrutoscope/`:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -93,6 +93,7 @@ Scrutoscope exposes seven read-only REST endpoints under `wp-json/scrutoscope/`:
 | `GET` | `/v1/diagnostics` | Site fingerprint with opt-in fields |
 | `GET` | `/v1/routes` | Profiled routes with summary stats |
 | `GET` | `/v1/regression` | Regression detection for a route |
+| `GET` | `/v1/profiles` | List captures with pagination, search, and kind/route/tag/date filters |
 | `GET` | `/v1/profile/{id}` | Full compiled profile |
 | `GET` | `/v1/compare/{a}/{b}` | Two profiles with deltas |
 | `GET` | `/v1/manifest` | Plugin capabilities manifest |
@@ -118,6 +119,23 @@ The report is encrypted in your browser with AES-256-GCM before upload. The rela
 - **WordPress native**: Standard admin patterns.
 - **Privacy by design**: No telemetry. SQL is reduced to safe patterns. Outbound HTTP URLs are reduced to scheme and host. Sharing is opt-in and encrypted.
 - **Open source**: GPL-2.0-or-later, no obfuscated code, no premium tier.
+
+## Complementary tools
+
+Debugging is rarely done with one tool. These free plugins pair well with Scrutoscope and are all private by default:
+
+- [Query Monitor](https://wordpress.org/plugins/query-monitor/) — The developer tools panel for WordPress. Point-in-time view of queries, hooks, HTTP requests. Free, by John Blackbourn. Scrutoscope is longitudinal history; QM is the current request.
+- [WP Crontrol](https://wordpress.org/plugins/wp-crontrol/) — View and manage cron events. Same author as QM. Useful when Scrutoscope flags a slow cron hook.
+- [User Switching](https://wordpress.org/plugins/user-switching/) — Instantly switch between user accounts to test roles. Same author as QM.
+- [Laps](https://github.com/rarst/laps) — Lightweight profiler with toolbar summary. MIT, GitHub-only. Quick glance vs Scrutoscope's history.
+- [Debug This](https://wordpress.org/plugins/debug-this/) — Admin-bar dump of query vars, rewrite rules, assets, globals.
+- [Rewrite Rules Inspector](https://wordpress.org/plugins/rewrite-rules-inspector/) — View rewrite rules and test URL matching. By Automattic.
+- [DecaLog](https://wordpress.org/plugins/decalog/) — Structured logging and observability with privacy controls. Part of PerfOps One.
+- [Snitch](https://wordpress.org/plugins/snitch/) — Logs outbound HTTP requests by target and source file.
+- [Log HTTP Requests](https://wordpress.org/plugins/log-http-requests/) — Simple logger for all WP HTTP requests with runtime.
+- [Variable Inspector](https://wordpress.org/plugins/variable-inspector/) — Inspect PHP variables on a central dashboard.
+
+Other tools often used alongside these (not WordPress plugins, all free and self-hosted): [Xdebug](https://xdebug.org/), [XHProf](https://www.php.net/manual/en/book.xhprof.php), [Clockwork](https://underground.works/clockwork/), and the [WP-CLI profile command](https://developer.wordpress.org/cli/commands/profile/).
 
 ## Links
 

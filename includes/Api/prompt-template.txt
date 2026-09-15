@@ -40,11 +40,20 @@ Returns site environment data (WordPress version, PHP version, active plugins, t
 ### GET /v1/routes
 Returns profiled routes with summary statistics: profile count, average duration, average query count.
 
+### GET /v1/profiles
+Lists individual captures with pagination, search, and kind/route/tag/date filters. Use this to find specific profiles instead of guessing IDs.
+
+### GET /v1/regression
+Regression detection for a route: compares recent profiles against the baseline and reports statistically significant slowdowns.
+
 ### GET /v1/profile/{id}
 Returns a single profile: summary stats, per-source breakdown (exclusive/inclusive time, callback counts), database queries with timing and attribution, outbound HTTP calls with destination host/status/duration/caller (paths and query strings are stripped), and lifecycle milestones (plugins_loaded, wp_head, etc.).
 
 ### GET /v1/compare/{id_a}/{id_b}
 Returns two profiles side by side with computed deltas for duration, query count, and per-source exclusive time changes.
+
+### GET /v1/manifest
+Plugin capabilities manifest: version, available endpoints, and feature flags. Useful to confirm what this Scrutoscope install supports.
 
 ## Analysis Approach
 
