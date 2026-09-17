@@ -5,6 +5,13 @@ All notable changes to Scrutoscope will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.7.1] - 2026-09-17
+
+### Added
+- Secrets visibility (profiler lane only): metadata-only inventory of WP Secrets API storage — per-secret name, namespace, ciphertext size, and version count, with totals and a warning above 100 KB (blob, not credential). Keyring label distinguishes the default provider from a custom `wp-content/secrets.php` drop-in, with an explicit fail-closed state when the provider errors. Surfaced as a Secrets pill and subsection in the environment/health view.
+- Secret lifecycle history: `wp_secret_changed` actions are recorded into a capped 50-entry event list (`scrutoscope_secret_events` option; no new tables), shown as "Recent changes" in profile detail and correlated between compared captures in the compare view.
+- Share links: secret names, sizes, warnings, and lifecycle events are includable via an opt-in Secrets section. Secret values and fingerprints are never collected, stored, or shared anywhere.
+
 ## [1.7] - 2026-09-15
 
 ### Added

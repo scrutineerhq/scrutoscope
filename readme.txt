@@ -3,7 +3,7 @@ Contributors: kurtpayne
 Tags: performance, profiler, debug, speed, slow
 Requires at least: 7.0
 Tested up to: 7.1
-Stable tag: 1.7
+Stable tag: 1.7.1
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,11 @@ Debugging is rarely done with one tool. These free plugins pair well with Scruto
 Other tools often used alongside these (not WordPress plugins, all free and self-hosted): [Xdebug](https://xdebug.org/), [XHProf](https://www.php.net/manual/en/book.xhprof.php), [Clockwork](https://underground.works/clockwork/), and the [WP-CLI profile command](https://developer.wordpress.org/cli/commands/profile/).
 
 == Changelog ==
+
+= 1.7.1 =
+* New: Secrets visibility (profiler lane only) — metadata-only inventory of WP Secrets API storage: per-secret name, namespace, ciphertext size, and version count, with totals and a warning above 100 KB. Keyring label shows default vs custom `wp-content/secrets.php` provider, with an explicit fail-closed state on provider errors.
+* New: Secret lifecycle history — the `wp_secret_changed` action feeds a capped 50-entry event list (name, action, actor, timestamp), surfaced as "Recent changes" in profile detail and correlated between compared captures.
+* Privacy: secret values and fingerprints are never collected, stored, or shared. Share links include names, sizes, warnings, and events only.
 
 = 1.7 =
 * New: Frontend performance experiment (opt-in) — beacon-based Real User Monitoring. Collects LCP and INP aggregates (INP is the maximum observed interaction duration, labeled honestly) plus Interactivity API runtime detection, sent via a single-use token beacon on pagehide. Millisecond aggregates only: no URLs, cookies, or user data leave the browser. Renders as a "Browser Timing" row in profile metadata.
