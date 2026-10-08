@@ -2768,7 +2768,7 @@ function renderGroupedTable( groups ) {
 		var assetModuleCount = ( assets.counts && assets.counts.modules ) ? assets.counts.modules : ( data.script_modules && data.script_modules.count ? data.script_modules.count : 0 );
 		if ( ( assets.counts && ( ( assets.counts.scripts || 0 ) + ( assets.counts.styles || 0 ) + assetModuleCount ) > 0 ) || assetModuleCount > 0 ) {
 			html += '<div class="scrutoscope-tab-content" id="scrutoscope-tab-assets" style="display:none">';
-			html += renderAssetsTab( assets, data.script_modules, data.interactivity );
+			html += renderAssetsTab( assets, data.script_modules, data.interactivity, data.asset_delivery );
 			html += '</div>';
 		}
 
@@ -3491,7 +3491,7 @@ function renderGroupedTable( groups ) {
 	/*  Enqueued Assets tab                                                */
 	/* ------------------------------------------------------------------ */
 
-	function renderAssetsTab( assets, scriptModulesData, interactivity ) {
+	function renderAssetsTab( assets, scriptModulesData, interactivity, assetDelivery ) {
 		var scripts   = assets.scripts || [];
 		var styles    = assets.styles || [];
 		var totalSize = assets.total_size || 0;
@@ -3519,6 +3519,21 @@ function renderGroupedTable( groups ) {
 		if ( totalSize > 0 ) {
 			// translators: %s is the total asset size on disk.
 			html += ' ' + sprintf( __( 'totaling %s on disk', 'scrutoscope' ), '<strong>' + formatBytes( totalSize ) + '</strong>' );
+		}
+		// Delivery badge: how the browser actually received these assets,
+		// observed from core's print-path flags at shutdown. Profiles saved
+		// before this field existed (or contexts where the registries were
+		// unavailable) render exactly as before.
+		var deliveryMode = ( assetDelivery && assetDelivery.mode ) ? assetDelivery.mode : '';
+		if ( 'concatenated' === deliveryMode ) {
+			html += '<div class="scrutoscope-delivery-badge">' + __( 'Delivered concatenated', 'scrutoscope' ) + '</div>';
+		} else if ( 'individual' === deliveryMode ) {
+			html += '<div class="scrutoscope-delivery-badge">' + __( 'Delivered as individual files', 'scrutoscope' ) + '</div>';
+		} else if ( 'mixed' === deliveryMode ) {
+			var mixedDetail = assetDelivery.scripts_concat
+				? __( 'scripts concatenated, styles as individual files', 'scrutoscope' )
+				: __( 'styles concatenated, scripts as individual files', 'scrutoscope' );
+			html += '<div class="scrutoscope-delivery-badge">' + sprintf( __( 'Delivered mixed (%s)', 'scrutoscope' ), mixedDetail ) + '</div>';
 		}
 		html += '</div>';
 

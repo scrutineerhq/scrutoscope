@@ -648,6 +648,12 @@
 	color: #50575e;
 }
 
+.scrutoscope-delivery-badge {
+	margin-top: 4px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
 .scrutoscope-duplicate-flag {
 	color: #d63638;
 	font-weight: 600;

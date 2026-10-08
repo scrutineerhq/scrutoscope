@@ -312,6 +312,7 @@ class Report {
 			'boot_phases'        => isset( $request_metadata['boot_phases'] ) ? $request_metadata['boot_phases'] : array(),
 			'autoloaded_options' => isset( $request_metadata['autoloaded_options'] ) ? $request_metadata['autoloaded_options'] : array(),
 			'enqueued_assets'    => isset( $request_metadata['enqueued_assets'] ) ? $request_metadata['enqueued_assets'] : array(),
+			'asset_delivery'     => isset( $request_metadata['asset_delivery'] ) ? $request_metadata['asset_delivery'] : array(),
 			'script_modules'     => isset( $request_metadata['script_modules'] ) ? $request_metadata['script_modules'] : array(),
 			'env_health'         => isset( $request_metadata['env_health'] ) ? $request_metadata['env_health'] : array(),
 			'cache_calls'        => isset( $request_metadata['cache_calls'] ) ? $request_metadata['cache_calls'] : array(),

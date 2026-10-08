@@ -463,6 +463,7 @@ class Profiler {
 			'textdomain_jit'     => $this->build_textdomain_jit(),
 			'autoloaded_options' => self::get_autoloaded_options(),
 			'enqueued_assets'    => self::get_enqueued_assets(),
+			'asset_delivery'     => self::get_asset_delivery(),
 			'script_modules'     => self::get_script_modules(),
 			'env_health'         => class_exists( '\\Scrutoscope\\Util\\Environment' ) ? \Scrutoscope\Util\Environment::get_env_health() : array(),
 			'referer'            => '',
@@ -809,6 +810,7 @@ class Profiler {
 			'textdomain_jit'     => $this->build_textdomain_jit(),
 			'autoloaded_options' => self::get_autoloaded_options(),
 			'enqueued_assets'    => self::get_enqueued_assets(),
+			'asset_delivery'     => self::get_asset_delivery(),
 			'script_modules'     => self::get_script_modules(),
 			'env_health'         => class_exists( '\\Scrutoscope\\Util\\Environment' ) ? \Scrutoscope\Util\Environment::get_env_health() : array(),
 			// Background sampling profiles anonymous visitor traffic, so the
@@ -2434,6 +2436,72 @@ class Profiler {
 				'styles'  => count( $styles ),
 			),
 		);
+	}
+
+	/**
+	 * Record how enqueued assets were delivered for this request.
+	 *
+	 * Core's do_concat registry flags cannot be read at shutdown: both
+	 * registries are reset after every print run (WP_Scripts::reset()),
+	 * so they always read false by the time a profile is compiled, even
+	 * on requests where load-scripts.php chunks were printed. The
+	 * settled per-request evidence is the $concatenate_scripts global
+	 * that script_concat_settings() computes and print_head_scripts() /
+	 * print_admin_styles() use to arm both registries, paired with proof
+	 * the registry actually printed something (non-empty done list).
+	 * Detects behavior, never constants: works on 7.2+ and usefully on
+	 * older WordPress. Enabled-but-nothing-printed (admin-ajax, cron)
+	 * honestly reports individual. Additive internal metadata; not
+	 * Public API surface.
+	 *
+	 * @return array{scripts_concat: bool, styles_concat: bool, mode: string}
+	 */
+	private static function get_asset_delivery() {
+		global $concatenate_scripts;
+
+		$concat_enabled = isset( $concatenate_scripts ) ? (bool) $concatenate_scripts : false;
+		$scripts_concat = null;
+		$styles_concat  = null;
+
+		if ( function_exists( 'wp_scripts' ) ) {
+			$wp_scripts = wp_scripts();
+			if ( $wp_scripts && isset( $wp_scripts->done ) ) {
+				$scripts_concat = $concat_enabled && ! empty( $wp_scripts->done );
+			}
+		}
+
+		if ( function_exists( 'wp_styles' ) ) {
+			$wp_styles = wp_styles();
+			if ( $wp_styles && isset( $wp_styles->done ) ) {
+				$styles_concat = $concat_enabled && ! empty( $wp_styles->done );
+			}
+		}
+
+		return array(
+			'scripts_concat' => (bool) $scripts_concat,
+			'styles_concat'  => (bool) $styles_concat,
+			'mode'           => self::derive_delivery_mode( $scripts_concat, $styles_concat ),
+		);
+	}
+
+	/**
+	 * Derive the delivery mode from the two concat flags. Pure function.
+	 *
+	 * @param bool|null $scripts_concat  Scripts concat flag; null when the registry is unavailable.
+	 * @param bool|null $styles_concat   Styles concat flag; null when the registry is unavailable.
+	 * @return string  concatenated|individual|mixed|unknown
+	 */
+	public static function derive_delivery_mode( $scripts_concat, $styles_concat ) {
+		if ( null === $scripts_concat || null === $styles_concat ) {
+			return 'unknown';
+		}
+		if ( $scripts_concat && $styles_concat ) {
+			return 'concatenated';
+		}
+		if ( ! $scripts_concat && ! $styles_concat ) {
+			return 'individual';
+		}
+		return 'mixed';
 	}
 
 	/**
