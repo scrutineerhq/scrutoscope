@@ -7,7 +7,8 @@
  * label. Never collects values or fingerprints — ciphertext metadata only.
  *
  * Everything here is defensive: when the Secrets API is absent (no
- * wp_set_secret/wp_list_secrets), the snapshot reports unavailable and the
+ * wp_set_secret/wp_list_secrets) or unusable (present but no key
+ * defined, WP 7.2 Beta 5+), the snapshot reports unavailable and the
  * lifecycle hook is never registered, so non-secret sites see nothing.
  *
  * @package Scrutoscope
@@ -48,12 +49,26 @@ class Secrets {
 	const NETWORK_PREFIX = '_wp_network_secret_';
 
 	/**
-	 * Whether the Secrets API is present on this site.
+	 * Whether the Secrets API is present AND usable on this site.
+	 *
+	 * Presence alone is not enough: WP 7.2 Beta 5 removed the
+	 * WP_SECRETS_KEY salt fallback, so on a site with no key defined the
+	 * API functions exist but every call that needs the key fails, and
+	 * core's own wp_is_secrets_api_available() returns false. Trust
+	 * core's verdict when it exists; on older cores / feature-plugin
+	 * versions without that function, fall back to the function-exists
+	 * check (the salt fallback made the API usable there).
 	 *
 	 * @return bool
 	 */
 	public static function is_available() {
-		return function_exists( 'wp_set_secret' ) && function_exists( 'wp_list_secrets' );
+		if ( ! function_exists( 'wp_set_secret' ) || ! function_exists( 'wp_list_secrets' ) ) {
+			return false;
+		}
+		if ( function_exists( 'wp_is_secrets_api_available' ) ) {
+			return (bool) wp_is_secrets_api_available();
+		}
+		return true;
 	}
 
 	/**

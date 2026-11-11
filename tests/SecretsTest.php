@@ -73,6 +73,9 @@ class SecretsTest extends TestCase {
 				function wp_list_network_secrets( $namespace = '' ) {
 					return isset( $GLOBALS['scrutoscope_test_network_secrets'] ) ? $GLOBALS['scrutoscope_test_network_secrets'] : array();
 				}
+				function wp_is_secrets_api_available() {
+					return ! empty( $GLOBALS['scrutoscope_test_secrets_available'] );
+				}
 				function wp_using_secrets_dropin() {
 					return ! empty( $GLOBALS['scrutoscope_test_dropin'] );
 				}
@@ -91,13 +94,14 @@ PHP
 	}
 
 	protected function setUp(): void {
-		$GLOBALS['scrutoscope_test_options']          = array();
-		$GLOBALS['scrutoscope_test_secrets']          = array();
-		$GLOBALS['scrutoscope_test_network_secrets']  = array();
-		$GLOBALS['scrutoscope_test_option_rows']      = array();
-		$GLOBALS['scrutoscope_test_sitemeta_rows']    = array();
-		$GLOBALS['scrutoscope_test_dropin']           = false;
-		$GLOBALS['scrutoscope_test_is_multisite']     = false;
+		$GLOBALS['scrutoscope_test_options']           = array();
+		$GLOBALS['scrutoscope_test_secrets_available'] = true;
+		$GLOBALS['scrutoscope_test_secrets']           = array();
+		$GLOBALS['scrutoscope_test_network_secrets']   = array();
+		$GLOBALS['scrutoscope_test_option_rows']       = array();
+		$GLOBALS['scrutoscope_test_sitemeta_rows']     = array();
+		$GLOBALS['scrutoscope_test_dropin']            = false;
+		$GLOBALS['scrutoscope_test_is_multisite']      = false;
 		unset( $GLOBALS['wpdb'] );
 		unset( $GLOBALS['wp_secrets_provider'] );
 		unset( $GLOBALS['wp_secrets_keyring'] );
@@ -105,6 +109,24 @@ PHP
 	}
 
 	public function test_api_present_reports_available() {
+		$this->assertTrue( Secrets::is_available() );
+	}
+
+	public function test_unavailable_when_core_reports_unusable() {
+		// WP 7.2 Beta 5 removed the WP_SECRETS_KEY salt fallback: the
+		// API functions exist but no key is defined, so core's own
+		// availability check returns false. Scrutoscope must agree
+		// instead of reporting the API as available while no secret
+		// can actually be stored (lab2, Beta 5 retest Nov 10, 2026).
+		$GLOBALS['scrutoscope_test_secrets_available'] = false;
+
+		$this->assertFalse( Secrets::is_available() );
+		$this->assertSame( array( 'available' => false ), Secrets::get_snapshot() );
+	}
+
+	public function test_available_when_core_reports_usable() {
+		$GLOBALS['scrutoscope_test_secrets_available'] = true;
+
 		$this->assertTrue( Secrets::is_available() );
 	}
 
