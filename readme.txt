@@ -2,8 +2,8 @@
 Contributors: kurtpayne
 Tags: performance, profiler, debug, speed, slow
 Requires at least: 7.0
-Tested up to: 7.1
-Stable tag: 1.7.1
+Tested up to: 7.2
+Stable tag: 1.7.2
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,9 @@ Debugging is rarely done with one tool. These free plugins pair well with Scruto
 Other tools often used alongside these (not WordPress plugins, all free and self-hosted): [Xdebug](https://xdebug.org/), [XHProf](https://www.php.net/manual/en/book.xhprof.php), [Clockwork](https://underground.works/clockwork/), and the [WP-CLI profile command](https://developer.wordpress.org/cli/commands/profile/).
 
 == Changelog ==
+
+= 1.7.2 =
+* Compatibility: tested up to WordPress 7.2. Verified clean against the 7.2 final release, including admin asset concatenation removal, the /random/ endpoint, and core's removal of the Secrets API (reported as unavailable, no errors).
 
 = 1.7.1 =
 * New: Secrets visibility (profiler lane only) — metadata-only inventory of WP Secrets API storage: per-secret name, namespace, ciphertext size, and version count, with totals and a warning above 100 KB. Keyring label shows default vs custom `wp-content/secrets.php` provider, with an explicit fail-closed state on provider errors.
