@@ -10,6 +10,7 @@ namespace Scrutoscope\Cli;
 defined( 'ABSPATH' ) || exit;
 
 use Scrutoscope\Profiler\Storage;
+use Scrutoscope\Util\Environment;
 use Scrutoscope\Profiler\StorageRouteAggregates;
 use Scrutoscope\Profiler\Session;
 use Scrutoscope\Api\Sanitizer;
@@ -896,6 +897,14 @@ class Commands {
 			$qp_label = $qp['active'] ? 'On (set in wp-config.php)' : 'Off (blocked by wp-config.php)';
 		}
 
+		// PHP version with its security-support lifecycle, when the branch
+		// has a known end date.
+		$php_value     = PHP_VERSION;
+		$php_lifecycle = Environment::php_lifecycle_for( PHP_VERSION );
+		if ( ! empty( $php_lifecycle['eol'] ) ) {
+			$php_value .= ' (security support ' . ( 'past_eol' === $php_lifecycle['status'] ? 'ended ' : 'ends ' ) . $php_lifecycle['eol'] . ')';
+		}
+
 		$rows = array(
 			array(
 				'Key'   => 'Active Session',
@@ -923,7 +932,7 @@ class Commands {
 			),
 			array(
 				'Key'   => 'PHP',
-				'Value' => PHP_VERSION,
+				'Value' => $php_value,
 			),
 			array(
 				'Key'   => 'WordPress',

@@ -539,6 +539,17 @@ class Ajax {
 			$profile['profile_data'] = Sanitizer::sanitize( $profile['profile_data'] );
 		}
 
+		// PHP lifecycle is judged at read time, not capture time: a profile
+		// captured while its PHP branch was supported must read as past EOL
+		// once the date passes, and profiles captured before the annotation
+		// shipped carry only php_version.
+		if ( isset( $profile['profile_data']['env_health'] ) && is_array( $profile['profile_data']['env_health'] ) ) {
+			$env_health = $profile['profile_data']['env_health'];
+			if ( ! empty( $env_health['php_version'] ) && class_exists( 'Scrutoscope\\Util\\Environment' ) ) {
+				$profile['profile_data']['env_health']['php_lifecycle'] = \Scrutoscope\Util\Environment::php_lifecycle_for( $env_health['php_version'] );
+			}
+		}
+
 		// Latest Secrets API lifecycle events for the profile detail view.
 		// Names/actions only, per the secrets spec — safe for share/export.
 		$secret_events = array();

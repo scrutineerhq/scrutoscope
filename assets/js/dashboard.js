@@ -2649,7 +2649,7 @@ function renderGroupedTable( groups ) {
 		html += '</div>';
 
 		// Environment health pills — always visible.
-		if ( envHealth && ( envHealth.opcache || envHealth.jit || envHealth.object_cache || ( envHealth.secrets && envHealth.secrets.available ) ) ) {
+		if ( envHealth && ( envHealth.opcache || envHealth.jit || envHealth.object_cache || ( envHealth.secrets && envHealth.secrets.available ) || ( envHealth.php_lifecycle && envHealth.php_lifecycle.eol ) ) ) {
 			html += formatEnvHealthPills( envHealth );
 		}
 
@@ -3782,7 +3782,7 @@ function renderGroupedTable( groups ) {
 	/* ------------------------------------------------------------------ */
 
 	function formatEnvHealthPills( env ) {
-		if ( ! env || ( ! env.opcache && ! env.jit && ! env.object_cache && ! ( env.secrets && env.secrets.available ) ) ) {
+		if ( ! env || ( ! env.opcache && ! env.jit && ! env.object_cache && ! ( env.secrets && env.secrets.available ) && ! ( env.php_lifecycle && env.php_lifecycle.eol ) ) ) {
 			// Try legacy location (request.env_health or top-level)
 			return '';
 		}
@@ -3798,6 +3798,37 @@ function renderGroupedTable( groups ) {
 		}
 
 		var html = '<div class="scrutoscope-env-pills" style="display:flex;flex-wrap:wrap;gap:8px;margin:10px 0;">';
+
+		// PHP lifecycle pill — branch security-support end date, judged at
+		// read time by the server. Only rendered when the branch has a
+		// known EOL date; a newer branch than the table stays silent.
+		var phpLc = env.php_lifecycle || {};
+		if ( phpLc.eol && phpLc.branch ) {
+			var eolParts = String( phpLc.eol ).split( '-' );
+			var eolLabel = phpLc.eol;
+			if ( 3 === eolParts.length ) {
+				var monthNames = [ 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' ];
+				eolLabel = monthNames[ parseInt( eolParts[1], 10 ) - 1 ] + ' ' + parseInt( eolParts[2], 10 ) + ', ' + eolParts[0];
+			}
+			var phpLabel = 'PHP ' + phpLc.branch + ': ';
+			var phpCls = 'autoload-on';
+			if ( 'past_eol' === phpLc.status ) {
+				// translators: %s is a date, e.g. Dec 31, 2026.
+				phpLabel += sprintf( __( 'security support ended %s', 'scrutoscope' ), eolLabel );
+				phpCls = 'autoload-off';
+			} else if ( 'eol_soon' === phpLc.status ) {
+				// translators: %s is a date, e.g. Dec 31, 2026.
+				phpLabel += sprintf( __( 'security support ends %s', 'scrutoscope' ), eolLabel );
+				phpCls = 'autoload-auto';
+			} else {
+				// translators: %s is a date, e.g. Dec 31, 2027.
+				phpLabel += sprintf( __( 'supported until %s', 'scrutoscope' ), eolLabel );
+			}
+			html += '<span class="scrutoscope-autoload-badge ' + phpCls + '">' + esc( phpLabel ) + '</span>';
+			if ( 'past_eol' === phpLc.status ) {
+				html += '<span class="scrutoscope-options-warning">⚠ ' + __( 'PHP past end of life — no security fixes', 'scrutoscope' ) + '</span>';
+			}
+		}
 
 		// OPCache pill.
 		var opEnabled = !! op.enabled;
