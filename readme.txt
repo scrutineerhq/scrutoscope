@@ -3,7 +3,7 @@ Contributors: kurtpayne
 Tags: performance, profiler, debug, speed, slow
 Requires at least: 7.0
 Tested up to: 7.2
-Stable tag: 1.7.2
+Stable tag: 1.7.3
 Requires PHP: 7.4
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -134,6 +134,9 @@ Debugging is rarely done with one tool. These free plugins pair well with Scruto
 Other tools often used alongside these (not WordPress plugins, all free and self-hosted): [Xdebug](https://xdebug.org/), [XHProf](https://www.php.net/manual/en/book.xhprof.php), [Clockwork](https://underground.works/clockwork/), and the [WP-CLI profile command](https://developer.wordpress.org/cli/commands/profile/).
 
 == Changelog ==
+
+= 1.7.3 =
+* New: PHP lifecycle annotation in environment health — each profile now shows whether its PHP version is still receiving security fixes, with the branch end-of-life date. Appears as a pill in the profile detail view and is appended to the PHP row in the CLI status command. The lifecycle is judged when a profile is viewed, so profiles captured earlier pick up the annotation and flip to past end of life once the date passes.
 
 = 1.7.2 =
 * Compatibility: tested up to WordPress 7.2. Verified clean against the 7.2 final release, including admin asset concatenation removal, the /random/ endpoint, and core's removal of the Secrets API (reported as unavailable, no errors).
