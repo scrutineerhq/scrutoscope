@@ -150,17 +150,84 @@ class Environment {
 	}
 
 	/**
+	 * Security-support end dates by PHP branch (php.net supported versions).
+	 *
+	 * Static on purpose: rendering a profile never makes a network call.
+	 * Branches newer than this table report 'unknown' rather than a guess.
+	 *
+	 * @var array<string,string>
+	 */
+	private static $php_security_eol = array(
+		'7.4' => '2022-11-28',
+		'8.0' => '2023-11-26',
+		'8.1' => '2025-12-31',
+		'8.2' => '2026-12-31',
+		'8.3' => '2027-12-31',
+		'8.4' => '2028-12-31',
+		'8.5' => '2029-12-31',
+		'8.6' => '2030-12-31',
+	);
+
+	/**
+	 * Lifecycle annotation for a PHP version string.
+	 *
+	 * @param string   $version PHP version, e.g. PHP_VERSION or a stored profile value.
+	 * @param int|null $now     Unix timestamp to judge against; defaults to now. Injectable for tests.
+	 * @return array{branch:string|null,eol:string|null,status:string} Status is 'supported',
+	 *               'eol_soon' (EOL within 90 days), 'past_eol', or 'unknown'
+	 *               (unparseable version, or a branch newer than the table).
+	 */
+	public static function php_lifecycle_for( $version, $now = null ) {
+		if ( ! is_string( $version ) || ! preg_match( '/^(\d+)\.(\d+)/', $version, $matches ) ) {
+			return array(
+				'branch' => null,
+				'eol'    => null,
+				'status' => 'unknown',
+			);
+		}
+
+		$branch = $matches[1] . '.' . $matches[2];
+		if ( ! isset( self::$php_security_eol[ $branch ] ) ) {
+			return array(
+				'branch' => $branch,
+				'eol'    => null,
+				'status' => 'unknown',
+			);
+		}
+
+		$eol   = self::$php_security_eol[ $branch ];
+		$now   = null === $now ? time() : $now;
+		$today = strtotime( gmdate( 'Y-m-d', $now ) . 'T00:00:00+00:00' );
+		$days  = (int) round( ( strtotime( $eol . 'T00:00:00+00:00' ) - $today ) / 86400 );
+
+		if ( $days < 0 ) {
+			$status = 'past_eol';
+		} elseif ( $days <= 90 ) {
+			$status = 'eol_soon';
+		} else {
+			$status = 'supported';
+		}
+
+		return array(
+			'branch' => $branch,
+			'eol'    => $eol,
+			'status' => $status,
+		);
+	}
+
+	/**
 	 * Get full environment health snapshot for profile.
 	 *
 	 * @return array
 	 */
 	public static function get_env_health() {
 		return array(
-			'php_version'  => PHP_VERSION,
-			'opcache'      => self::get_opcache_info(),
-			'jit'          => self::get_jit_info(),
-			'object_cache' => self::detect_object_cache(),
-			'secrets'      => class_exists( '\\Scrutoscope\\Util\\Secrets' ) ? \Scrutoscope\Util\Secrets::get_snapshot() : array( 'available' => false ),
+			'php_version'   => PHP_VERSION,
+			'php_lifecycle' => self::php_lifecycle_for( PHP_VERSION ),
+			'opcache'       => self::get_opcache_info(),
+			'jit'           => self::get_jit_info(),
+			'object_cache'  => self::detect_object_cache(),
+			'secrets'       => class_exists( '\\Scrutoscope\\Util\\Secrets' ) ? \Scrutoscope\Util\Secrets::get_snapshot() : array( 'available' => false ),
 		);
 	}
 
